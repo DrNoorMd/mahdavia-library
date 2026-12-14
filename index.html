@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#143d2b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Mahdavia Digital Library</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="libraryView" class="library-view">
+    <header class="app-header">
+      <div class="header-top">
+        <div>
+          <h1>Mahdavia Library</h1>
+          <p id="librarySubtitle" class="subtitle">Loading catalog…</p>
+        </div>
+        <button id="bookmarksFilterBtn" class="icon-pill" type="button" aria-pressed="false" title="Show bookmarked books">
+          ★ Saved
+        </button>
+      </div>
+      <div class="search-wrap">
+        <input id="searchInput" type="search" placeholder="Search books by title or language…" autocomplete="off" />
+      </div>
+      <div id="langChips" class="lang-chips" role="tablist" aria-label="Filter by language"></div>
+    </header>
+
+    <main class="library-main">
+      <section id="continueSection" class="shelf hidden">
+        <h2 class="section-title">Continue Reading</h2>
+        <div id="continueGrid" class="continue-row"></div>
+      </section>
+
+      <section class="shelf">
+        <h2 id="allBooksTitle" class="section-title">All Books</h2>
+        <div id="booksGrid" class="books-grid"></div>
+        <p id="emptyState" class="empty-state hidden">No books match your search.</p>
+      </section>
+    </main>
+  </div>
+
+  <div id="readerView" class="reader-view hidden" aria-hidden="true">
+    <header id="readerTopBar" class="reader-bar reader-top">
+      <button id="closeReaderBtn" class="reader-btn" type="button" aria-label="Back to library">← Back</button>
+      <div class="reader-title-wrap">
+        <div id="readerTitle" class="reader-title">Book Title</div>
+        <div id="readerMeta" class="reader-meta">Page 1 of 1</div>
+      </div>
+      <div class="reader-actions">
+        <button id="dirToggleBtn" class="reader-btn" type="button" title="Toggle reading direction">RTL</button>
+        <button id="modeToggleBtn" class="reader-btn" type="button" title="Reading theme">Day</button>
+        <button id="bookmarkPageBtn" class="reader-btn" type="button" aria-label="Bookmark page">☆</button>
+      </div>
+    </header>
+
+    <div id="readerStage" class="reader-stage mode-day">
+      <div id="zoomContainer" class="zoom-container">
+        <img id="pageImage" class="page-image" alt="Book page" draggable="false" />
+      </div>
+      <div id="loadingIndicator" class="loading-pill hidden">Loading HD…</div>
+      <div id="tapLeft" class="tap-zone tap-left" aria-hidden="true"></div>
+      <div id="tapCenter" class="tap-zone tap-center" aria-hidden="true"></div>
+      <div id="tapRight" class="tap-zone tap-right" aria-hidden="true"></div>
+    </div>
+
+    <footer id="readerBottomBar" class="reader-bar reader-bottom">
+      <button id="prevPageBtn" class="reader-btn" type="button">Prev</button>
+      <input id="pageSlider" class="page-slider" type="range" min="1" max="1" value="1" />
+      <button id="nextPageBtn" class="reader-btn" type="button">Next</button>
+      <button id="jumpPageBtn" class="reader-btn" type="button" title="Jump to page">#</button>
+    </footer>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

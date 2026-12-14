@@ -1,0 +1,24 @@
+{
+  "name": "Mahdavia Digital Library",
+  "short_name": "Mahdavia Library",
+  "description": "Mobile-first digital reader for Mahdavia books.",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0f1915",
+  "theme_color": "#143d2b",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

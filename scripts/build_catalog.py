@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""Build catalog.json (and optionally stage WebP variants) from _library_app."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import shutil
+from datetime import datetime, timezone
+from pathlib import Path
+
+DEFAULT_SOURCE = Path(r"H:\My Drive\Mahdavia-Text-Repository\PDFS+PNGS\_library_app")
+
+RTL_LANGUAGES = {"Urdu", "Farsi", "Arabic", "ArabicUrdu", "FarsiUrdu"}
+KNOWN_LANGUAGES = [
+    "ArabicUrdu",
+    "FarsiUrdu",
+    "RomanUrdu",
+    "Urdu",
+    "Farsi",
+    "Arabic",
+    "English",
+    "Hindi",
+    "Tamil",
+    "Gujarati",
+]
+
+
+def parse_book_meta(folder_name: str) -> tuple[str, str, str]:
+    """Return (clean_title, language, reading_dir) from a _library_app folder name."""
+    language = "Other"
+    stem = folder_name
+    for lang in KNOWN_LANGUAGES:
+        if stem.endswith(f"_{lang}"):
+            language = lang
+            stem = stem[: -len(f"_{lang}")]
+            break
+
+    # Strip leading numeric prefix like 01_ or 135_
+    stem = re.sub(r"^\d+_", "", stem)
+    # Strip trailing pipeline markers like _text, _translation, _Masterkatib, _Complete
+    for suffix in ("_text", "_translation", "_Masterkatib", "_MasterKatib", "_Complete"):
+        if stem.endswith(suffix):
+            stem = stem[: -len(suffix)]
+    stem = re.sub(r"_(Masterkatib|MasterKatib|Complete)$", "", stem)
+
+    title = stem.replace("_", " ").replace("-", " ").strip()
+    title = re.sub(r"\s+", " ", title)
+    direction = "rtl" if language in RTL_LANGUAGES else "ltr"
+    return title, language, direction
+
+
+def copy_tier(src_dir: Path, dst_dir: Path) -> list[str]:
+    """Copy *.webp files from src_dir to dst_dir and return sorted filenames."""
+    if not src_dir.is_dir():
+        return []
+    files = sorted(p for p in src_dir.iterdir() if p.is_file() and p.suffix.lower() == ".webp")
+    if not files:
+        return []
+    dst_dir.mkdir(parents=True, exist_ok=True)
+    for src in files:
+        dst = dst_dir / src.name
+        if not dst.exists() or dst.stat().st_size != src.stat().st_size:
+            shutil.copy2(src, dst)
+    return [p.name for p in files]
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Build catalog.json from _library_app")
+    parser.add_argument("--source", type=Path, default=DEFAULT_SOURCE)
+    parser.add_argument("--out", type=Path, default=Path("catalog.json"))
+    parser.add_argument("--copy-to", type=Path, default=None, help="Optional dir to stage thumb/preview/reader")
+    parser.add_argument("--books", nargs="*", default=None, help="Specific folder names to include")
+    parser.add_argument("--cdn-base", default="", help="Optional CDN base URL (empty for same-origin)")
+    args = parser.parse_args()
+
+    if not args.source.is_dir():
+        raise SystemExit(f"Source directory not found: {args.source}")
+
+    if args.books:
+        folders = [args.source / name for name in args.books]
+    else:
+        folders = sorted(
+            p for p in args.source.iterdir() if p.is_dir() and not p.name.startswith("_")
+        )
+
+    entries = []
+    for folder in folders:
+        if not folder.is_dir():
+            print(f"[skip] missing folder: {folder.name}")
+            continue
+        reader_dir = folder / "reader"
+        if not reader_dir.is_dir():
+            print(f"[skip] no reader/: {folder.name}")
+            continue
+
+        pages = sorted(
+            p.name for p in reader_dir.iterdir() if p.is_file() and p.suffix.lower() == ".webp"
+        )
+        if not pages:
+            print(f"[skip] 0 pages: {folder.name}")
+            continue
+
+        if args.copy_to is not None:
+            for tier in ("thumb", "preview", "reader"):
+                copy_tier(folder / tier, args.copy_to / folder.name / tier)
+
+        title, language, direction = parse_book_meta(folder.name)
+        entries.append(
+            {
+                "id": folder.name,
+                "title": title,
+                "language": language,
+                "dir": direction,
+                "pageCount": len(pages),
+                "cover": pages[0],
+                "pages": pages,
+            }
+        )
+        print(f"[ok] {folder.name}: {len(pages)} pages ({language}, {direction})")
+
+    payload = {
+        "generatedAt": datetime.now(timezone.utc).isoformat(),
+        "cdnBase": args.cdn_base.rstrip("/"),
+        "bookCount": len(entries),
+        "books": entries,
+    }
+    args.out.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"\nWrote {args.out} with {len(entries)} books.")
+
+
+if __name__ == "__main__":
+    main()
