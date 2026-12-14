@@ -18,6 +18,7 @@
   let soundEnabled = localStorage.getItem(SOUND_KEY) !== "off";
   let audioCtx = null;
   let flipTimer = null;
+  let suppressNextTap = false;
   let searchTerm = "";
   let currentBook = null;
   let currentPageIdx = 0;
@@ -566,11 +567,18 @@
     });
 
     // Tap zones (respect RTL vs LTR)
-    el.tapLeft.addEventListener("click", () => stepPage(currentDir === "rtl" ? 1 : -1));
-    el.tapRight.addEventListener("click", () => stepPage(currentDir === "rtl" ? -1 : 1));
+    el.tapLeft.addEventListener("click", () => {
+      if (suppressNextTap) { suppressNextTap = false; return; }
+      stepPage(currentDir === "rtl" ? 1 : -1);
+    });
+    el.tapRight.addEventListener("click", () => {
+      if (suppressNextTap) { suppressNextTap = false; return; }
+      stepPage(currentDir === "rtl" ? -1 : 1);
+    });
 
     let lastCenterTap = 0;
     el.tapCenter.addEventListener("click", () => {
+      if (suppressNextTap) { suppressNextTap = false; return; }
       const now = Date.now();
       if (now - lastCenterTap < 280) {
         el.bookSpread.classList.toggle("zoomed");
@@ -586,28 +594,130 @@
       }
     });
 
-    // Touch swipe navigation
-    let touchStartX = 0;
-    let touchStartY = 0;
-    el.readerStage.addEventListener("touchstart", (e) => {
-      if (e.touches.length !== 1) return;
-      touchStartX = e.touches[0].clientX;
-      touchStartY = e.touches[0].clientY;
-    }, { passive: true });
+    // Interactive manual drag-to-curl (mouse + touch)
+    const flipLeaf = el.flipOverlay.querySelector(".flip-leaf");
+    const flipSheen = el.flipOverlay.querySelector(".flip-sheen");
+    const flipShadow = el.flipOverlay.querySelector(".flip-cast-shadow");
+    let dragState = null;
 
-    el.readerStage.addEventListener("touchend", (e) => {
-      if (el.bookSpread.classList.contains("zoomed")) return;
-      if (e.changedTouches.length !== 1) return;
-      const dx = e.changedTouches[0].clientX - touchStartX;
-      const dy = e.changedTouches[0].clientY - touchStartY;
-      if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-        if (currentDir === "rtl") {
-          stepPage(dx > 0 ? 1 : -1);
-        } else {
-          stepPage(dx < 0 ? 1 : -1);
+    function resetManualFlip() {
+      el.flipOverlay.classList.add("hidden");
+      el.flipOverlay.classList.remove("manual-curl", "manual-release");
+      flipLeaf.style.transform = "";
+      flipLeaf.style.transformOrigin = "";
+      flipLeaf.style.filter = "";
+      flipLeaf.style.opacity = "";
+      flipSheen.style.opacity = "";
+      flipSheen.style.background = "";
+      flipShadow.style.opacity = "";
+    }
+
+    el.readerStage.addEventListener("pointerdown", (e) => {
+      if (!currentBook || el.bookSpread.classList.contains("zoomed")) return;
+      if (e.button !== 0 && e.pointerType === "mouse") return;
+      if (e.target.closest(".reader-bar") || e.target.closest(".thumbs-modal")) return;
+      dragState = {
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        lastX: e.clientX,
+        startTime: Date.now(),
+        active: false,
+        turnSign: 0,
+        targetIdx: currentPageIdx,
+        prevSrc: el.pageImage.currentSrc || el.pageImage.src,
+      };
+    });
+
+    el.readerStage.addEventListener("pointermove", (e) => {
+      if (!dragState || e.pointerId !== dragState.pointerId) return;
+      const dx = e.clientX - dragState.startX;
+      const dy = e.clientY - dragState.startY;
+      dragState.lastX = e.clientX;
+
+      if (!dragState.active) {
+        if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy) * 1.15) return;
+        const turnSign = currentDir === "rtl" ? (dx > 0 ? 1 : -1) : (dx < 0 ? 1 : -1);
+        const step = spread2p ? 2 : 1;
+        const nextIdx = Math.max(0, Math.min(currentPageIdx + turnSign * step, currentBook.pageCount - 1));
+        if (nextIdx === currentPageIdx) {
+          dragState = null;
+          return;
+        }
+        dragState.active = true;
+        dragState.turnSign = turnSign;
+        dragState.targetIdx = nextIdx;
+        suppressNextTap = true;
+
+        if (flipTimer) clearTimeout(flipTimer);
+        el.flipOverlay.classList.remove("turn-left", "turn-right", "manual-release", "hidden");
+        el.flipOverlay.classList.add("manual-curl");
+        el.flipImage.src = dragState.prevSrc;
+
+        // Reveal target page underneath while curling current page on top
+        const targetTier = currentQuality === "thumb" ? "thumb" : "preview";
+        el.pageImage.src = pageUrl(currentBook, targetTier, currentBook.pages[nextIdx]);
+        if (spread2p && nextIdx + 1 < currentBook.pageCount) {
+          el.pageImage2.src = pageUrl(currentBook, targetTier, currentBook.pages[nextIdx + 1]);
         }
       }
-    }, { passive: true });
+
+      const stageW = Math.max(240, el.readerStage.clientWidth);
+      const progressRatio = Math.max(0, Math.min(1, Math.abs(dx) / (stageW * 0.65)));
+      const turnLeft = dx < 0;
+      const angle = (turnLeft ? -1 : 1) * progressRatio * 165;
+      const skew = (turnLeft ? -1 : 1) * Math.sin(progressRatio * Math.PI) * 3;
+
+      flipLeaf.style.transformOrigin = turnLeft ? "left center" : "right center";
+      flipLeaf.style.transform = `rotateY(${angle.toFixed(1)}deg) skewY(${skew.toFixed(2)}deg) scale(${(1 + 0.02 * Math.sin(progressRatio * Math.PI)).toFixed(3)})`;
+      flipLeaf.style.filter = `brightness(${(1 - 0.38 * progressRatio).toFixed(2)})`;
+      flipLeaf.style.opacity = progressRatio > 0.85 ? String((1 - (progressRatio - 0.85) / 0.15).toFixed(2)) : "1";
+
+      flipSheen.style.opacity = String(Math.sin(progressRatio * Math.PI) * 0.9);
+      flipSheen.style.background = `linear-gradient(${turnLeft ? "90deg" : "270deg"}, transparent 0%, rgba(255,255,255,0.45) 50%, rgba(0,0,0,0.22) 100%)`;
+      flipShadow.style.opacity = String(Math.sin(progressRatio * Math.PI) * 0.65);
+    });
+
+    function endManualDrag(e) {
+      if (!dragState || e.pointerId !== dragState.pointerId) return;
+      const state = dragState;
+      dragState = null;
+      if (!state.active) return;
+
+      const dx = state.lastX - state.startX;
+      const stageW = Math.max(240, el.readerStage.clientWidth);
+      const ratio = Math.abs(dx) / (stageW * 0.65);
+      const velocity = Math.abs(dx) / Math.max(1, Date.now() - state.startTime);
+      const commit = ratio > 0.22 || velocity > 0.45;
+      const turnLeft = dx < 0;
+
+      el.flipOverlay.classList.remove("manual-curl");
+      el.flipOverlay.classList.add("manual-release");
+
+      if (commit) {
+        flipLeaf.style.transformOrigin = turnLeft ? "left center" : "right center";
+        flipLeaf.style.transform = `rotateY(${turnLeft ? -175 : 175}deg) scale(0.96)`;
+        flipLeaf.style.filter = "brightness(0.55)";
+        flipLeaf.style.opacity = "0";
+        flipSheen.style.opacity = "0";
+        flipShadow.style.opacity = "0";
+        playPageTurnSound();
+        showPage(state.targetIdx, 0);
+      } else {
+        flipLeaf.style.transform = "rotateY(0deg) scale(1)";
+        flipLeaf.style.filter = "brightness(1)";
+        flipLeaf.style.opacity = "1";
+        flipSheen.style.opacity = "0";
+        flipShadow.style.opacity = "0";
+        showPage(currentPageIdx, 0);
+      }
+
+      flipTimer = setTimeout(resetManualFlip, 290);
+      setTimeout(() => { suppressNextTap = false; }, 60);
+    }
+
+    el.readerStage.addEventListener("pointerup", endManualDrag);
+    el.readerStage.addEventListener("pointercancel", endManualDrag);
 
     // Keyboard navigation
     window.addEventListener("keydown", (e) => {

@@ -381,6 +381,11 @@ html, body {
   align-items: center;
   justify-content: center;
   touch-action: pan-y pinch-zoom;
+  cursor: grab;
+}
+
+.reader-stage:active {
+  cursor: grabbing;
 }
 
 .reader-stage.mode-day {
@@ -605,6 +610,19 @@ html, body {
 .flip-overlay.turn-left .flip-cast-shadow,
 .flip-overlay.turn-right .flip-cast-shadow {
   animation: shadowPulse 0.52s ease-out forwards;
+}
+
+.flip-overlay.manual-curl .flip-leaf {
+  transition: none;
+}
+
+.flip-overlay.manual-release .flip-leaf {
+  transition: transform 0.28s cubic-bezier(0.22, 0.85, 0.36, 1), filter 0.28s ease, opacity 0.28s ease;
+}
+
+.flip-overlay.manual-release .flip-sheen,
+.flip-overlay.manual-release .flip-cast-shadow {
+  transition: opacity 0.28s ease;
 }
 
 .reader-stage.mode-sepia .page-image {
