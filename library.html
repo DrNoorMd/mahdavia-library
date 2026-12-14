@@ -470,9 +470,22 @@ html, body {
   flex: 0 0 auto;
 }
 
-.page-image {
+.page-frame {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   max-width: 100%;
   max-height: 100%;
+  overflow: hidden;
+}
+
+.page-image {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100vh - 8px);
+  width: auto;
+  height: auto;
   object-fit: contain;
   transition: transform 0.15s ease;
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.32);
@@ -512,7 +525,7 @@ html, body {
   left: 0;
   right: 0;
   text-align: center;
-  font-size: 15px;
+  font-size: 25px;
   font-weight: 600;
   letter-spacing: 0.03em;
   color: rgba(20, 61, 43, 0.78);
@@ -522,11 +535,11 @@ html, body {
 }
 
 .page-margin-header {
-  top: 6px;
+  top: 10px;
 }
 
 .page-margin-footer {
-  bottom: 6px;
+  bottom: 10px;
 }
 
 .reader-stage.mode-night .page-margin-header,
@@ -839,38 +852,32 @@ html, body {
       <div id="zoomContainer" class="zoom-container">
         <div id="bookSpread" class="book-spread dir-rtl">
           <div class="page-slot page-slot-primary">
-            <img id="pageImage" class="page-image" alt="Book page" draggable="false" />
-            <div class="page-margin-header" aria-hidden="true">www.IshqNama.com</div>
-            <div class="page-margin-footer" aria-hidden="true">www.IshqNama.com</div>
-            <div class="page-watermark" aria-hidden="true">
-              <span>دار المعارف المهدويه</span>
-              <span>دار المعارف المهدويه</span>
-              <span>دار المعارف المهدويه</span>
+            <div class="page-frame">
+              <img id="pageImage" class="page-image" alt="Book page" draggable="false" />
+              <div class="page-margin-header" aria-hidden="true">www.IshqNama.com</div>
+              <div class="page-margin-footer" aria-hidden="true">www.IshqNama.com</div>
+              <div class="page-watermark" aria-hidden="true"></div>
             </div>
           </div>
           <div id="bookSpine" class="book-spine hidden" aria-hidden="true"></div>
           <div id="pageSlot2" class="page-slot page-slot-secondary hidden">
-            <img id="pageImage2" class="page-image" alt="Facing book page" draggable="false" />
-            <div class="page-margin-header" aria-hidden="true">www.IshqNama.com</div>
-            <div class="page-margin-footer" aria-hidden="true">www.IshqNama.com</div>
-            <div class="page-watermark" aria-hidden="true">
-              <span>دار المعارف المهدويه</span>
-              <span>دار المعارف المهدويه</span>
-              <span>دار المعارف المهدويه</span>
+            <div class="page-frame">
+              <img id="pageImage2" class="page-image" alt="Facing book page" draggable="false" />
+              <div class="page-margin-header" aria-hidden="true">www.IshqNama.com</div>
+              <div class="page-margin-footer" aria-hidden="true">www.IshqNama.com</div>
+              <div class="page-watermark" aria-hidden="true"></div>
             </div>
           </div>
         </div>
         <div id="flipOverlay" class="flip-overlay hidden" aria-hidden="true">
           <div class="flip-leaf">
-            <img id="flipImage" class="page-image" alt="" draggable="false" />
-            <div class="page-margin-header" aria-hidden="true">www.IshqNama.com</div>
-            <div class="page-margin-footer" aria-hidden="true">www.IshqNama.com</div>
-            <div class="page-watermark" aria-hidden="true">
-              <span>دار المعارف المهدويه</span>
-              <span>دار المعارف المهدويه</span>
-              <span>دار المعارف المهدويه</span>
+            <div class="page-frame">
+              <img id="flipImage" class="page-image" alt="" draggable="false" />
+              <div class="page-margin-header" aria-hidden="true">www.IshqNama.com</div>
+              <div class="page-margin-footer" aria-hidden="true">www.IshqNama.com</div>
+              <div class="page-watermark" aria-hidden="true"></div>
+              <div class="flip-sheen"></div>
             </div>
-            <div class="flip-sheen"></div>
           </div>
           <div class="flip-cast-shadow"></div>
         </div>
