@@ -4,6 +4,7 @@
   const MODE_KEY = "mahdavia_lib_mode_v1";
   const VIEW_KEY = "mahdavia_lib_view_v1";
   const QUALITY_KEY = "mahdavia_lib_quality_v1";
+  const SPREAD_KEY = "mahdavia_lib_spread_v1";
   const MODES = ["day", "sepia", "night"];
   const QUALITIES = ["auto", "preview", "thumb"];
   const QUALITY_LABELS = { auto: "HD", preview: "Preview", thumb: "Low" };
@@ -12,6 +13,7 @@
   let activeLang = "All";
   let onlySaved = false;
   let thumbView = localStorage.getItem(VIEW_KEY) === "thumbs";
+  let spread2p = localStorage.getItem(SPREAD_KEY) === "2p";
   let searchTerm = "";
   let currentBook = null;
   let currentPageIdx = 0;
@@ -42,6 +44,7 @@
     readerMeta: document.getElementById("readerMeta"),
     closeReaderBtn: document.getElementById("closeReaderBtn"),
     thumbsGridBtn: document.getElementById("thumbsGridBtn"),
+    spreadToggleBtn: document.getElementById("spreadToggleBtn"),
     qualityToggleBtn: document.getElementById("qualityToggleBtn"),
     dirToggleBtn: document.getElementById("dirToggleBtn"),
     modeToggleBtn: document.getElementById("modeToggleBtn"),
@@ -52,7 +55,11 @@
     closeThumbsBtn: document.getElementById("closeThumbsBtn"),
     readerStage: document.getElementById("readerStage"),
     zoomContainer: document.getElementById("zoomContainer"),
+    bookSpread: document.getElementById("bookSpread"),
+    bookSpine: document.getElementById("bookSpine"),
+    pageSlot2: document.getElementById("pageSlot2"),
     pageImage: document.getElementById("pageImage"),
+    pageImage2: document.getElementById("pageImage2"),
     loadingIndicator: document.getElementById("loadingIndicator"),
     tapLeft: document.getElementById("tapLeft"),
     tapCenter: document.getElementById("tapCenter"),
@@ -89,6 +96,7 @@
     applyReadingMode(currentMode);
     applyViewMode(thumbView);
     updateQualityButton();
+    updateSpreadButton();
     registerServiceWorker();
 
     try {
@@ -211,7 +219,7 @@
     if (!currentBook) return;
     closeThumbsModal();
     currentBook = null;
-    el.pageImage.classList.remove("zoomed");
+    el.bookSpread.classList.remove("zoomed");
     el.readerView.classList.add("hidden");
     el.readerView.setAttribute("aria-hidden", "true");
     el.libraryView.classList.remove("hidden");
@@ -221,51 +229,79 @@
     }
   }
 
-  function showPage(idx) {
-    if (!currentBook) return;
-    currentPageIdx = Math.max(0, Math.min(idx, currentBook.pageCount - 1));
-    const filename = currentBook.pages[currentPageIdx];
-    const token = ++pageLoadToken;
-
-    el.pageImage.classList.remove("zoomed");
-    el.zoomContainer.scrollTo(0, 0);
-    el.pageSlider.value = String(currentPageIdx + 1);
-    el.readerMeta.textContent = `Page ${currentPageIdx + 1} of ${currentBook.pageCount}`;
-    updateBookmarkButton();
-
-    progress[currentBook.id] = { pageIdx: currentPageIdx, updatedAt: Date.now() };
-    saveJson(PROGRESS_KEY, progress);
-
+  function loadSlotImage(imgEl, filename, token, showSpinner) {
     const thumbSrc = pageUrl(currentBook, "thumb", filename);
     const previewSrc = pageUrl(currentBook, "preview", filename);
     const readerSrc = pageUrl(currentBook, "reader", filename);
 
     if (currentQuality === "thumb") {
-      el.pageImage.src = thumbSrc;
-      el.loadingIndicator.classList.add("hidden");
+      imgEl.src = thumbSrc;
+      if (showSpinner) el.loadingIndicator.classList.add("hidden");
     } else if (currentQuality === "preview") {
-      el.pageImage.src = previewSrc;
-      el.loadingIndicator.classList.add("hidden");
+      imgEl.src = previewSrc;
+      if (showSpinner) el.loadingIndicator.classList.add("hidden");
     } else {
-      el.pageImage.src = previewSrc;
-      el.loadingIndicator.classList.remove("hidden");
+      imgEl.src = previewSrc;
+      if (showSpinner) el.loadingIndicator.classList.remove("hidden");
 
       const hiRes = new Image();
       hiRes.onload = () => {
         if (token !== pageLoadToken) return;
-        el.pageImage.src = readerSrc;
-        el.loadingIndicator.classList.add("hidden");
+        imgEl.src = readerSrc;
+        if (showSpinner) el.loadingIndicator.classList.add("hidden");
       };
       hiRes.onerror = () => {
         if (token !== pageLoadToken) return;
-        el.loadingIndicator.classList.add("hidden");
+        if (showSpinner) el.loadingIndicator.classList.add("hidden");
       };
       hiRes.src = readerSrc;
+    }
+  }
+
+  function triggerFlipAnimation(turnSign) {
+    const animClasses = ["anim-next-ltr", "anim-prev-ltr", "anim-next-rtl", "anim-prev-rtl"];
+    el.bookSpread.classList.remove(...animClasses);
+    if (!turnSign) return;
+    void el.bookSpread.offsetWidth; // restart CSS animation
+    const suffix = currentDir === "rtl" ? "rtl" : "ltr";
+    const kind = turnSign > 0 ? "next" : "prev";
+    el.bookSpread.classList.add(`anim-${kind}-${suffix}`);
+  }
+
+  function showPage(idx, turnSign = 0) {
+    if (!currentBook) return;
+    currentPageIdx = Math.max(0, Math.min(idx, currentBook.pageCount - 1));
+    const filename = currentBook.pages[currentPageIdx];
+    const hasSecond = spread2p && currentPageIdx + 1 < currentBook.pageCount;
+    const token = ++pageLoadToken;
+
+    el.bookSpread.classList.remove("zoomed");
+    el.bookSpread.classList.toggle("spread-2p", spread2p);
+    el.bookSpread.classList.toggle("dir-rtl", currentDir === "rtl");
+    el.bookSpread.classList.toggle("dir-ltr", currentDir !== "rtl");
+    el.bookSpine.classList.toggle("hidden", !hasSecond);
+    el.pageSlot2.classList.toggle("hidden", !hasSecond);
+
+    el.zoomContainer.scrollTo(0, 0);
+    el.pageSlider.value = String(currentPageIdx + 1);
+    el.readerMeta.textContent = hasSecond
+      ? `Pages ${currentPageIdx + 1}–${currentPageIdx + 2} of ${currentBook.pageCount}`
+      : `Page ${currentPageIdx + 1} of ${currentBook.pageCount}`;
+    updateBookmarkButton();
+
+    progress[currentBook.id] = { pageIdx: currentPageIdx, updatedAt: Date.now() };
+    saveJson(PROGRESS_KEY, progress);
+
+    triggerFlipAnimation(turnSign);
+    loadSlotImage(el.pageImage, filename, token, true);
+    if (hasSecond) {
+      loadSlotImage(el.pageImage2, currentBook.pages[currentPageIdx + 1], token, false);
     }
 
     // Preload adjacent pages matching selected quality
     const preloadTier = currentQuality === "thumb" ? "thumb" : "preview";
-    for (const offset of [-1, 1, 2]) {
+    const step = spread2p ? 2 : 1;
+    for (const offset of [-step, step, step + 1]) {
       const adj = currentPageIdx + offset;
       if (adj >= 0 && adj < currentBook.pageCount) {
         const adjFile = currentBook.pages[adj];
@@ -277,16 +313,26 @@
     }
   }
 
-  function stepPage(delta) {
+  function stepPage(directionSign) {
     if (!currentBook) return;
-    const next = currentPageIdx + delta;
-    if (next >= 0 && next < currentBook.pageCount) {
-      showPage(next);
+    const step = spread2p ? 2 : 1;
+    const rawNext = currentPageIdx + directionSign * step;
+    const clamped = Math.max(0, Math.min(rawNext, currentBook.pageCount - 1));
+    if (clamped !== currentPageIdx) {
+      showPage(clamped, directionSign);
     }
   }
 
   function updateDirButton() {
     el.dirToggleBtn.textContent = currentDir.toUpperCase();
+    if (currentBook) {
+      el.bookSpread.classList.toggle("dir-rtl", currentDir === "rtl");
+      el.bookSpread.classList.toggle("dir-ltr", currentDir !== "rtl");
+    }
+  }
+
+  function updateSpreadButton() {
+    el.spreadToggleBtn.textContent = spread2p ? "2P" : "1P";
   }
 
   function applyViewMode(isThumb) {
@@ -383,6 +429,13 @@
     el.thumbsGridBtn.addEventListener("click", openThumbsModal);
     el.closeThumbsBtn.addEventListener("click", closeThumbsModal);
 
+    el.spreadToggleBtn.addEventListener("click", () => {
+      spread2p = !spread2p;
+      localStorage.setItem(SPREAD_KEY, spread2p ? "2p" : "1p");
+      updateSpreadButton();
+      if (currentBook) showPage(currentPageIdx);
+    });
+
     el.qualityToggleBtn.addEventListener("click", () => {
       currentQuality = QUALITIES[(QUALITIES.indexOf(currentQuality) + 1) % QUALITIES.length];
       localStorage.setItem(QUALITY_KEY, currentQuality);
@@ -425,7 +478,7 @@
     el.tapCenter.addEventListener("click", () => {
       const now = Date.now();
       if (now - lastCenterTap < 280) {
-        el.pageImage.classList.toggle("zoomed");
+        el.bookSpread.classList.toggle("zoomed");
         lastCenterTap = 0;
       } else {
         lastCenterTap = now;
@@ -448,7 +501,7 @@
     }, { passive: true });
 
     el.readerStage.addEventListener("touchend", (e) => {
-      if (el.pageImage.classList.contains("zoomed")) return;
+      if (el.bookSpread.classList.contains("zoomed")) return;
       if (e.changedTouches.length !== 1) return;
       const dx = e.changedTouches[0].clientX - touchStartX;
       const dy = e.changedTouches[0].clientY - touchStartY;
