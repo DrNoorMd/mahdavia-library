@@ -62,6 +62,7 @@
         <button id="qualityToggleBtn" class="reader-btn" type="button" title="Image quality: HD / Preview / Low">HD</button>
         <button id="dirToggleBtn" class="reader-btn" type="button" title="Toggle reading direction">RTL</button>
         <button id="modeToggleBtn" class="reader-btn" type="button" title="Reading theme">Day</button>
+        <button id="soundToggleBtn" class="reader-btn" type="button" title="Toggle page turn sound">🔊</button>
         <button id="bookmarkPageBtn" class="reader-btn" type="button" aria-label="Bookmark page">☆</button>
       </div>
     </header>
@@ -76,6 +77,13 @@
           <div id="pageSlot2" class="page-slot page-slot-secondary hidden">
             <img id="pageImage2" class="page-image" alt="Facing book page" draggable="false" />
           </div>
+        </div>
+        <div id="flipOverlay" class="flip-overlay hidden" aria-hidden="true">
+          <div class="flip-leaf">
+            <img id="flipImage" class="page-image" alt="" draggable="false" />
+            <div class="flip-sheen"></div>
+          </div>
+          <div class="flip-cast-shadow"></div>
         </div>
       </div>
       <div id="loadingIndicator" class="loading-pill hidden">Loading HD…</div>

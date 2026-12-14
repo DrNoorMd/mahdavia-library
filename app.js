@@ -5,6 +5,7 @@
   const VIEW_KEY = "mahdavia_lib_view_v1";
   const QUALITY_KEY = "mahdavia_lib_quality_v1";
   const SPREAD_KEY = "mahdavia_lib_spread_v1";
+  const SOUND_KEY = "mahdavia_lib_sound_v1";
   const MODES = ["day", "sepia", "night"];
   const QUALITIES = ["auto", "preview", "thumb"];
   const QUALITY_LABELS = { auto: "HD", preview: "Preview", thumb: "Low" };
@@ -14,6 +15,9 @@
   let onlySaved = false;
   let thumbView = localStorage.getItem(VIEW_KEY) === "thumbs";
   let spread2p = localStorage.getItem(SPREAD_KEY) === "2p";
+  let soundEnabled = localStorage.getItem(SOUND_KEY) !== "off";
+  let audioCtx = null;
+  let flipTimer = null;
   let searchTerm = "";
   let currentBook = null;
   let currentPageIdx = 0;
@@ -48,6 +52,7 @@
     qualityToggleBtn: document.getElementById("qualityToggleBtn"),
     dirToggleBtn: document.getElementById("dirToggleBtn"),
     modeToggleBtn: document.getElementById("modeToggleBtn"),
+    soundToggleBtn: document.getElementById("soundToggleBtn"),
     bookmarkPageBtn: document.getElementById("bookmarkPageBtn"),
     thumbsModal: document.getElementById("thumbsModal"),
     thumbsTitle: document.getElementById("thumbsTitle"),
@@ -60,6 +65,8 @@
     pageSlot2: document.getElementById("pageSlot2"),
     pageImage: document.getElementById("pageImage"),
     pageImage2: document.getElementById("pageImage2"),
+    flipOverlay: document.getElementById("flipOverlay"),
+    flipImage: document.getElementById("flipImage"),
     loadingIndicator: document.getElementById("loadingIndicator"),
     tapLeft: document.getElementById("tapLeft"),
     tapCenter: document.getElementById("tapCenter"),
@@ -97,6 +104,7 @@
     applyViewMode(thumbView);
     updateQualityButton();
     updateSpreadButton();
+    updateSoundButton();
     registerServiceWorker();
 
     try {
@@ -258,18 +266,82 @@
     }
   }
 
-  function triggerFlipAnimation(turnSign) {
-    const animClasses = ["anim-next-ltr", "anim-prev-ltr", "anim-next-rtl", "anim-prev-rtl"];
-    el.bookSpread.classList.remove(...animClasses);
-    if (!turnSign) return;
-    void el.bookSpread.offsetWidth; // restart CSS animation
-    const suffix = currentDir === "rtl" ? "rtl" : "ltr";
-    const kind = turnSign > 0 ? "next" : "prev";
-    el.bookSpread.classList.add(`anim-${kind}-${suffix}`);
+  function playPageTurnSound() {
+    if (!soundEnabled) return;
+    try {
+      const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextCtor) return;
+      if (!audioCtx) audioCtx = new AudioContextCtor();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+
+      const now = audioCtx.currentTime;
+      const duration = 0.22;
+      const sampleRate = audioCtx.sampleRate;
+      const bufferSize = Math.floor(sampleRate * duration);
+      const buffer = audioCtx.createBuffer(1, bufferSize, sampleRate);
+      const data = buffer.getChannelData(0);
+
+      // Two-phase envelope: soft paper lift + crisp settle
+      let lastOut = 0;
+      for (let i = 0; i < bufferSize; i++) {
+        const t = i / bufferSize;
+        const env =
+          Math.sin(Math.PI * Math.min(1, t / 0.45)) * 0.45 +
+          Math.sin(Math.PI * Math.max(0, (t - 0.35) / 0.65)) * 0.85;
+        const white = Math.random() * 2 - 1;
+        lastOut = (lastOut + 0.08 * white) / 1.08;
+        data[i] = (white * 0.55 + lastOut * 1.4) * env * 0.32;
+      }
+
+      const source = audioCtx.createBufferSource();
+      source.buffer = buffer;
+
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.Q.setValueAtTime(1.5, now);
+      filter.frequency.setValueAtTime(1100, now);
+      filter.frequency.exponentialRampToValueAtTime(2900, now + 0.09);
+      filter.frequency.exponentialRampToValueAtTime(850, now + duration);
+
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(0.01, now);
+      gain.gain.linearRampToValueAtTime(0.45, now + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + duration);
+
+      source.connect(filter);
+      filter.connect(gain);
+      gain.connect(audioCtx.destination);
+      source.start(now);
+    } catch {
+      // Ignore audio errors on restricted devices
+    }
+  }
+
+  function triggerFlipAnimation(turnSign, prevSrc) {
+    if (flipTimer) clearTimeout(flipTimer);
+    el.flipOverlay.classList.remove("turn-left", "turn-right");
+    if (!turnSign || !prevSrc) {
+      el.flipOverlay.classList.add("hidden");
+      return;
+    }
+
+    el.flipImage.src = prevSrc;
+    el.flipOverlay.classList.remove("hidden");
+    void el.flipOverlay.offsetWidth;
+
+    const turnLeft = currentDir === "rtl" ? turnSign < 0 : turnSign > 0;
+    el.flipOverlay.classList.add(turnLeft ? "turn-left" : "turn-right");
+    playPageTurnSound();
+
+    flipTimer = setTimeout(() => {
+      el.flipOverlay.classList.add("hidden");
+      el.flipOverlay.classList.remove("turn-left", "turn-right");
+    }, 530);
   }
 
   function showPage(idx, turnSign = 0) {
     if (!currentBook) return;
+    const prevSrc = turnSign ? el.pageImage.currentSrc || el.pageImage.src : "";
     currentPageIdx = Math.max(0, Math.min(idx, currentBook.pageCount - 1));
     const filename = currentBook.pages[currentPageIdx];
     const hasSecond = spread2p && currentPageIdx + 1 < currentBook.pageCount;
@@ -292,7 +364,7 @@
     progress[currentBook.id] = { pageIdx: currentPageIdx, updatedAt: Date.now() };
     saveJson(PROGRESS_KEY, progress);
 
-    triggerFlipAnimation(turnSign);
+    triggerFlipAnimation(turnSign, prevSrc);
     loadSlotImage(el.pageImage, filename, token, true);
     if (hasSecond) {
       loadSlotImage(el.pageImage2, currentBook.pages[currentPageIdx + 1], token, false);
@@ -333,6 +405,10 @@
 
   function updateSpreadButton() {
     el.spreadToggleBtn.textContent = spread2p ? "2P" : "1P";
+  }
+
+  function updateSoundButton() {
+    el.soundToggleBtn.textContent = soundEnabled ? "🔊" : "🔇";
   }
 
   function applyViewMode(isThumb) {
@@ -451,6 +527,13 @@
     el.modeToggleBtn.addEventListener("click", () => {
       const next = MODES[(MODES.indexOf(currentMode) + 1) % MODES.length];
       applyReadingMode(next);
+    });
+
+    el.soundToggleBtn.addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      localStorage.setItem(SOUND_KEY, soundEnabled ? "on" : "off");
+      updateSoundButton();
+      if (soundEnabled) playPageTurnSound();
     });
 
     el.bookmarkPageBtn.addEventListener("click", toggleBookmark);

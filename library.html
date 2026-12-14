@@ -414,7 +414,8 @@ html, body {
   align-items: center;
   justify-content: center;
   overflow: auto;
-  perspective: 1800px;
+  perspective: 2000px;
+  position: relative;
 }
 
 .book-spread {
@@ -477,73 +478,116 @@ html, body {
   width: 170%;
 }
 
-/* 3D Flash-style page turn animations */
-@keyframes flipNextLTR {
+/* Realistic Flash-style 3D Page-Curl Overlay */
+.flip-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 2200px;
+  z-index: 5;
+  overflow: hidden;
+}
+
+.flip-leaf {
+  position: relative;
+  height: 100%;
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  will-change: transform, filter;
+}
+
+.flip-leaf .page-image {
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
+}
+
+.flip-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.flip-cast-shadow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at center, rgba(0, 0, 0, 0.32), transparent 70%);
+  opacity: 0;
+}
+
+@keyframes leafTurnLeft {
   0% {
     transform-origin: left center;
-    transform: rotateY(85deg) scale(0.97);
-    filter: brightness(0.75);
+    transform: rotateY(0deg) skewY(0deg);
+    filter: brightness(1);
+  }
+  40% {
+    transform-origin: left center;
+    transform: rotateY(-78deg) skewY(-2.5deg) scale(1.02);
+    filter: brightness(0.92);
   }
   100% {
     transform-origin: left center;
-    transform: rotateY(0deg) scale(1);
-    filter: brightness(1);
+    transform: rotateY(-172deg) skewY(0deg) scale(0.96);
+    filter: brightness(0.55);
+    opacity: 0;
   }
 }
 
-@keyframes flipPrevLTR {
+@keyframes leafTurnRight {
   0% {
     transform-origin: right center;
-    transform: rotateY(-85deg) scale(0.97);
-    filter: brightness(0.75);
+    transform: rotateY(0deg) skewY(0deg);
+    filter: brightness(1);
+  }
+  40% {
+    transform-origin: right center;
+    transform: rotateY(78deg) skewY(2.5deg) scale(1.02);
+    filter: brightness(0.92);
   }
   100% {
     transform-origin: right center;
-    transform: rotateY(0deg) scale(1);
-    filter: brightness(1);
+    transform: rotateY(172deg) skewY(0deg) scale(0.96);
+    filter: brightness(0.55);
+    opacity: 0;
   }
 }
 
-@keyframes flipNextRTL {
-  0% {
-    transform-origin: right center;
-    transform: rotateY(-85deg) scale(0.97);
-    filter: brightness(0.75);
-  }
-  100% {
-    transform-origin: right center;
-    transform: rotateY(0deg) scale(1);
-    filter: brightness(1);
-  }
+@keyframes sheenSweep {
+  0% { opacity: 0; background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.45) 50%, rgba(0,0,0,0.22) 100%); }
+  45% { opacity: 0.9; }
+  100% { opacity: 0; }
 }
 
-@keyframes flipPrevRTL {
-  0% {
-    transform-origin: left center;
-    transform: rotateY(85deg) scale(0.97);
-    filter: brightness(0.75);
-  }
-  100% {
-    transform-origin: left center;
-    transform: rotateY(0deg) scale(1);
-    filter: brightness(1);
-  }
+@keyframes shadowPulse {
+  0% { opacity: 0; }
+  40% { opacity: 0.65; }
+  100% { opacity: 0; }
 }
 
-.book-spread.anim-next-ltr {
-  animation: flipNextLTR 0.42s cubic-bezier(0.22, 0.85, 0.36, 1);
+.flip-overlay.turn-left .flip-leaf {
+  animation: leafTurnLeft 0.52s cubic-bezier(0.25, 0.85, 0.35, 1) forwards;
 }
 
-.book-spread.anim-prev-ltr {
-  animation: flipPrevLTR 0.42s cubic-bezier(0.22, 0.85, 0.36, 1);
+.flip-overlay.turn-right .flip-leaf {
+  animation: leafTurnRight 0.52s cubic-bezier(0.25, 0.85, 0.35, 1) forwards;
 }
 
-.book-spread.anim-next-rtl {
-  animation: flipNextRTL 0.42s cubic-bezier(0.22, 0.85, 0.36, 1);
+.flip-overlay.turn-left .flip-sheen,
+.flip-overlay.turn-right .flip-sheen {
+  animation: sheenSweep 0.52s ease-out forwards;
 }
 
-.book-spread.anim-prev-rtl {
-  animation: flipPrevRTL 0.42s cubic-bezier(0.22, 0.85, 0.36, 1);
+.flip-overlay.turn-left .flip-cast-shadow,
+.flip-overlay.turn-right .flip-cast-shadow {
+  animation: shadowPulse 0.52s ease-out forwards;
 }
 
 .reader-stage.mode-sepia .page-image {
@@ -711,6 +755,7 @@ html, body {
         <button id="qualityToggleBtn" class="reader-btn" type="button" title="Image quality: HD / Preview / Low">HD</button>
         <button id="dirToggleBtn" class="reader-btn" type="button" title="Toggle reading direction">RTL</button>
         <button id="modeToggleBtn" class="reader-btn" type="button" title="Reading theme">Day</button>
+        <button id="soundToggleBtn" class="reader-btn" type="button" title="Toggle page turn sound">🔊</button>
         <button id="bookmarkPageBtn" class="reader-btn" type="button" aria-label="Bookmark page">☆</button>
       </div>
     </header>
@@ -725,6 +770,13 @@ html, body {
           <div id="pageSlot2" class="page-slot page-slot-secondary hidden">
             <img id="pageImage2" class="page-image" alt="Facing book page" draggable="false" />
           </div>
+        </div>
+        <div id="flipOverlay" class="flip-overlay hidden" aria-hidden="true">
+          <div class="flip-leaf">
+            <img id="flipImage" class="page-image" alt="" draggable="false" />
+            <div class="flip-sheen"></div>
+          </div>
+          <div class="flip-cast-shadow"></div>
         </div>
       </div>
       <div id="loadingIndicator" class="loading-pill hidden">Loading HD…</div>
@@ -758,6 +810,7 @@ html, body {
   const VIEW_KEY = "mahdavia_lib_view_v1";
   const QUALITY_KEY = "mahdavia_lib_quality_v1";
   const SPREAD_KEY = "mahdavia_lib_spread_v1";
+  const SOUND_KEY = "mahdavia_lib_sound_v1";
   const MODES = ["day", "sepia", "night"];
   const QUALITIES = ["auto", "preview", "thumb"];
   const QUALITY_LABELS = { auto: "HD", preview: "Preview", thumb: "Low" };
@@ -767,6 +820,9 @@ html, body {
   let onlySaved = false;
   let thumbView = localStorage.getItem(VIEW_KEY) === "thumbs";
   let spread2p = localStorage.getItem(SPREAD_KEY) === "2p";
+  let soundEnabled = localStorage.getItem(SOUND_KEY) !== "off";
+  let audioCtx = null;
+  let flipTimer = null;
   let searchTerm = "";
   let currentBook = null;
   let currentPageIdx = 0;
@@ -801,6 +857,7 @@ html, body {
     qualityToggleBtn: document.getElementById("qualityToggleBtn"),
     dirToggleBtn: document.getElementById("dirToggleBtn"),
     modeToggleBtn: document.getElementById("modeToggleBtn"),
+    soundToggleBtn: document.getElementById("soundToggleBtn"),
     bookmarkPageBtn: document.getElementById("bookmarkPageBtn"),
     thumbsModal: document.getElementById("thumbsModal"),
     thumbsTitle: document.getElementById("thumbsTitle"),
@@ -813,6 +870,8 @@ html, body {
     pageSlot2: document.getElementById("pageSlot2"),
     pageImage: document.getElementById("pageImage"),
     pageImage2: document.getElementById("pageImage2"),
+    flipOverlay: document.getElementById("flipOverlay"),
+    flipImage: document.getElementById("flipImage"),
     loadingIndicator: document.getElementById("loadingIndicator"),
     tapLeft: document.getElementById("tapLeft"),
     tapCenter: document.getElementById("tapCenter"),
@@ -850,6 +909,7 @@ html, body {
     applyViewMode(thumbView);
     updateQualityButton();
     updateSpreadButton();
+    updateSoundButton();
     registerServiceWorker();
 
     try {
@@ -1016,18 +1076,82 @@ html, body {
     }
   }
 
-  function triggerFlipAnimation(turnSign) {
-    const animClasses = ["anim-next-ltr", "anim-prev-ltr", "anim-next-rtl", "anim-prev-rtl"];
-    el.bookSpread.classList.remove(...animClasses);
-    if (!turnSign) return;
-    void el.bookSpread.offsetWidth; // restart CSS animation
-    const suffix = currentDir === "rtl" ? "rtl" : "ltr";
-    const kind = turnSign > 0 ? "next" : "prev";
-    el.bookSpread.classList.add(`anim-${kind}-${suffix}`);
+  function playPageTurnSound() {
+    if (!soundEnabled) return;
+    try {
+      const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextCtor) return;
+      if (!audioCtx) audioCtx = new AudioContextCtor();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+
+      const now = audioCtx.currentTime;
+      const duration = 0.22;
+      const sampleRate = audioCtx.sampleRate;
+      const bufferSize = Math.floor(sampleRate * duration);
+      const buffer = audioCtx.createBuffer(1, bufferSize, sampleRate);
+      const data = buffer.getChannelData(0);
+
+      // Two-phase envelope: soft paper lift + crisp settle
+      let lastOut = 0;
+      for (let i = 0; i < bufferSize; i++) {
+        const t = i / bufferSize;
+        const env =
+          Math.sin(Math.PI * Math.min(1, t / 0.45)) * 0.45 +
+          Math.sin(Math.PI * Math.max(0, (t - 0.35) / 0.65)) * 0.85;
+        const white = Math.random() * 2 - 1;
+        lastOut = (lastOut + 0.08 * white) / 1.08;
+        data[i] = (white * 0.55 + lastOut * 1.4) * env * 0.32;
+      }
+
+      const source = audioCtx.createBufferSource();
+      source.buffer = buffer;
+
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.Q.setValueAtTime(1.5, now);
+      filter.frequency.setValueAtTime(1100, now);
+      filter.frequency.exponentialRampToValueAtTime(2900, now + 0.09);
+      filter.frequency.exponentialRampToValueAtTime(850, now + duration);
+
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(0.01, now);
+      gain.gain.linearRampToValueAtTime(0.45, now + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + duration);
+
+      source.connect(filter);
+      filter.connect(gain);
+      gain.connect(audioCtx.destination);
+      source.start(now);
+    } catch {
+      // Ignore audio errors on restricted devices
+    }
+  }
+
+  function triggerFlipAnimation(turnSign, prevSrc) {
+    if (flipTimer) clearTimeout(flipTimer);
+    el.flipOverlay.classList.remove("turn-left", "turn-right");
+    if (!turnSign || !prevSrc) {
+      el.flipOverlay.classList.add("hidden");
+      return;
+    }
+
+    el.flipImage.src = prevSrc;
+    el.flipOverlay.classList.remove("hidden");
+    void el.flipOverlay.offsetWidth;
+
+    const turnLeft = currentDir === "rtl" ? turnSign < 0 : turnSign > 0;
+    el.flipOverlay.classList.add(turnLeft ? "turn-left" : "turn-right");
+    playPageTurnSound();
+
+    flipTimer = setTimeout(() => {
+      el.flipOverlay.classList.add("hidden");
+      el.flipOverlay.classList.remove("turn-left", "turn-right");
+    }, 530);
   }
 
   function showPage(idx, turnSign = 0) {
     if (!currentBook) return;
+    const prevSrc = turnSign ? el.pageImage.currentSrc || el.pageImage.src : "";
     currentPageIdx = Math.max(0, Math.min(idx, currentBook.pageCount - 1));
     const filename = currentBook.pages[currentPageIdx];
     const hasSecond = spread2p && currentPageIdx + 1 < currentBook.pageCount;
@@ -1050,7 +1174,7 @@ html, body {
     progress[currentBook.id] = { pageIdx: currentPageIdx, updatedAt: Date.now() };
     saveJson(PROGRESS_KEY, progress);
 
-    triggerFlipAnimation(turnSign);
+    triggerFlipAnimation(turnSign, prevSrc);
     loadSlotImage(el.pageImage, filename, token, true);
     if (hasSecond) {
       loadSlotImage(el.pageImage2, currentBook.pages[currentPageIdx + 1], token, false);
@@ -1091,6 +1215,10 @@ html, body {
 
   function updateSpreadButton() {
     el.spreadToggleBtn.textContent = spread2p ? "2P" : "1P";
+  }
+
+  function updateSoundButton() {
+    el.soundToggleBtn.textContent = soundEnabled ? "🔊" : "🔇";
   }
 
   function applyViewMode(isThumb) {
@@ -1209,6 +1337,13 @@ html, body {
     el.modeToggleBtn.addEventListener("click", () => {
       const next = MODES[(MODES.indexOf(currentMode) + 1) % MODES.length];
       applyReadingMode(next);
+    });
+
+    el.soundToggleBtn.addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      localStorage.setItem(SOUND_KEY, soundEnabled ? "on" : "off");
+      updateSoundButton();
+      if (soundEnabled) playPageTurnSound();
     });
 
     el.bookmarkPageBtn.addEventListener("click", toggleBookmark);
