@@ -20,9 +20,14 @@
           <h1>Mahdavia Library</h1>
           <p id="librarySubtitle" class="subtitle">Loading catalog…</p>
         </div>
-        <button id="bookmarksFilterBtn" class="icon-pill" type="button" aria-pressed="false" title="Show bookmarked books">
-          ★ Saved
-        </button>
+        <div class="header-actions">
+          <button id="viewToggleBtn" class="icon-pill" type="button" aria-pressed="false" title="Toggle compact thumbnail view">
+            ⊞ Thumbs
+          </button>
+          <button id="bookmarksFilterBtn" class="icon-pill" type="button" aria-pressed="false" title="Show bookmarked books">
+            ★ Saved
+          </button>
+        </div>
       </div>
       <div class="search-wrap">
         <input id="searchInput" type="search" placeholder="Search books by title or language…" autocomplete="off" />
@@ -52,6 +57,8 @@
         <div id="readerMeta" class="reader-meta">Page 1 of 1</div>
       </div>
       <div class="reader-actions">
+        <button id="thumbsGridBtn" class="reader-btn" type="button" title="View all page thumbnails">⊞</button>
+        <button id="qualityToggleBtn" class="reader-btn" type="button" title="Image quality: HD / Preview / Low">HD</button>
         <button id="dirToggleBtn" class="reader-btn" type="button" title="Toggle reading direction">RTL</button>
         <button id="modeToggleBtn" class="reader-btn" type="button" title="Reading theme">Day</button>
         <button id="bookmarkPageBtn" class="reader-btn" type="button" aria-label="Bookmark page">☆</button>
@@ -74,6 +81,14 @@
       <button id="nextPageBtn" class="reader-btn" type="button">Next</button>
       <button id="jumpPageBtn" class="reader-btn" type="button" title="Jump to page">#</button>
     </footer>
+
+    <div id="thumbsModal" class="thumbs-modal hidden" aria-hidden="true">
+      <div class="thumbs-header">
+        <span id="thumbsTitle" class="thumbs-title">Pages</span>
+        <button id="closeThumbsBtn" class="reader-btn" type="button">Close</button>
+      </div>
+      <div id="thumbsGrid" class="thumbs-grid"></div>
+    </div>
   </div>
 
   <script src="app.js"></script>

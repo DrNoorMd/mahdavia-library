@@ -59,6 +59,12 @@ html, body {
   gap: 12px;
 }
 
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .app-header h1 {
   margin: 0;
   font-size: 1.25rem;
@@ -172,6 +178,25 @@ html, body {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
   gap: 12px;
+}
+
+.books-grid.thumb-mode {
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+}
+
+.books-grid.thumb-mode .book-info {
+  padding: 6px;
+}
+
+.books-grid.thumb-mode .book-title {
+  font-size: 0.74rem;
+  -webkit-line-clamp: 1;
+}
+
+.books-grid.thumb-mode .book-meta,
+.books-grid.thumb-mode .book-dir-badge {
+  display: none;
 }
 
 .book-card {
@@ -438,4 +463,69 @@ html, body {
 .page-slider {
   flex: 1;
   accent-color: #3da374;
+}
+
+/* Page Thumbnails Modal */
+.thumbs-modal {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  background: rgba(12, 18, 15, 0.96);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+}
+
+.thumbs-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(12px + env(safe-area-inset-top)) 14px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.thumbs-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.thumbs-grid {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 10px;
+  align-content: start;
+}
+
+.thumb-item {
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: #1a2420;
+  padding: 4px;
+  color: #fff;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.thumb-item.active {
+  border-color: #3da374;
+  background: #20382e;
+}
+
+.thumb-item img {
+  width: 100%;
+  aspect-ratio: 3 / 4.2;
+  object-fit: cover;
+  border-radius: 4px;
+  background: #111;
+}
+
+.thumb-label {
+  font-size: 0.72rem;
+  color: #cdd8d2;
 }

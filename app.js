@@ -2,16 +2,24 @@
   const PROGRESS_KEY = "mahdavia_lib_progress_v1";
   const BOOKMARKS_KEY = "mahdavia_lib_bookmarks_v1";
   const MODE_KEY = "mahdavia_lib_mode_v1";
+  const VIEW_KEY = "mahdavia_lib_view_v1";
+  const QUALITY_KEY = "mahdavia_lib_quality_v1";
   const MODES = ["day", "sepia", "night"];
+  const QUALITIES = ["auto", "preview", "thumb"];
+  const QUALITY_LABELS = { auto: "HD", preview: "Preview", thumb: "Low" };
 
   let catalog = { cdnBase: "", books: [] };
   let activeLang = "All";
   let onlySaved = false;
+  let thumbView = localStorage.getItem(VIEW_KEY) === "thumbs";
   let searchTerm = "";
   let currentBook = null;
   let currentPageIdx = 0;
   let currentDir = "rtl";
   let currentMode = localStorage.getItem(MODE_KEY) || "day";
+  let currentQuality = QUALITIES.includes(localStorage.getItem(QUALITY_KEY))
+    ? localStorage.getItem(QUALITY_KEY)
+    : "auto";
   let pageLoadToken = 0;
 
   const progress = loadJson(PROGRESS_KEY, {});
@@ -20,6 +28,7 @@
   const el = {
     libraryView: document.getElementById("libraryView"),
     librarySubtitle: document.getElementById("librarySubtitle"),
+    viewToggleBtn: document.getElementById("viewToggleBtn"),
     bookmarksFilterBtn: document.getElementById("bookmarksFilterBtn"),
     searchInput: document.getElementById("searchInput"),
     langChips: document.getElementById("langChips"),
@@ -32,9 +41,15 @@
     readerTitle: document.getElementById("readerTitle"),
     readerMeta: document.getElementById("readerMeta"),
     closeReaderBtn: document.getElementById("closeReaderBtn"),
+    thumbsGridBtn: document.getElementById("thumbsGridBtn"),
+    qualityToggleBtn: document.getElementById("qualityToggleBtn"),
     dirToggleBtn: document.getElementById("dirToggleBtn"),
     modeToggleBtn: document.getElementById("modeToggleBtn"),
     bookmarkPageBtn: document.getElementById("bookmarkPageBtn"),
+    thumbsModal: document.getElementById("thumbsModal"),
+    thumbsTitle: document.getElementById("thumbsTitle"),
+    thumbsGrid: document.getElementById("thumbsGrid"),
+    closeThumbsBtn: document.getElementById("closeThumbsBtn"),
     readerStage: document.getElementById("readerStage"),
     zoomContainer: document.getElementById("zoomContainer"),
     pageImage: document.getElementById("pageImage"),
@@ -72,6 +87,8 @@
 
   async function init() {
     applyReadingMode(currentMode);
+    applyViewMode(thumbView);
+    updateQualityButton();
     registerServiceWorker();
 
     try {
@@ -192,6 +209,7 @@
 
   function closeReader(fromPopState = false) {
     if (!currentBook) return;
+    closeThumbsModal();
     currentBook = null;
     el.pageImage.classList.remove("zoomed");
     el.readerView.classList.add("hidden");
@@ -218,31 +236,43 @@
     progress[currentBook.id] = { pageIdx: currentPageIdx, updatedAt: Date.now() };
     saveJson(PROGRESS_KEY, progress);
 
+    const thumbSrc = pageUrl(currentBook, "thumb", filename);
     const previewSrc = pageUrl(currentBook, "preview", filename);
     const readerSrc = pageUrl(currentBook, "reader", filename);
 
-    el.pageImage.src = previewSrc;
-    el.loadingIndicator.classList.remove("hidden");
-
-    const hiRes = new Image();
-    hiRes.onload = () => {
-      if (token !== pageLoadToken) return;
-      el.pageImage.src = readerSrc;
+    if (currentQuality === "thumb") {
+      el.pageImage.src = thumbSrc;
       el.loadingIndicator.classList.add("hidden");
-    };
-    hiRes.onerror = () => {
-      if (token !== pageLoadToken) return;
+    } else if (currentQuality === "preview") {
+      el.pageImage.src = previewSrc;
       el.loadingIndicator.classList.add("hidden");
-    };
-    hiRes.src = readerSrc;
+    } else {
+      el.pageImage.src = previewSrc;
+      el.loadingIndicator.classList.remove("hidden");
 
-    // Preload adjacent pages
+      const hiRes = new Image();
+      hiRes.onload = () => {
+        if (token !== pageLoadToken) return;
+        el.pageImage.src = readerSrc;
+        el.loadingIndicator.classList.add("hidden");
+      };
+      hiRes.onerror = () => {
+        if (token !== pageLoadToken) return;
+        el.loadingIndicator.classList.add("hidden");
+      };
+      hiRes.src = readerSrc;
+    }
+
+    // Preload adjacent pages matching selected quality
+    const preloadTier = currentQuality === "thumb" ? "thumb" : "preview";
     for (const offset of [-1, 1, 2]) {
       const adj = currentPageIdx + offset;
       if (adj >= 0 && adj < currentBook.pageCount) {
         const adjFile = currentBook.pages[adj];
-        new Image().src = pageUrl(currentBook, "preview", adjFile);
-        new Image().src = pageUrl(currentBook, "reader", adjFile);
+        new Image().src = pageUrl(currentBook, preloadTier, adjFile);
+        if (currentQuality === "auto") {
+          new Image().src = pageUrl(currentBook, "reader", adjFile);
+        }
       }
     }
   }
@@ -257,6 +287,49 @@
 
   function updateDirButton() {
     el.dirToggleBtn.textContent = currentDir.toUpperCase();
+  }
+
+  function applyViewMode(isThumb) {
+    thumbView = Boolean(isThumb);
+    localStorage.setItem(VIEW_KEY, thumbView ? "thumbs" : "cards");
+    el.booksGrid.classList.toggle("thumb-mode", thumbView);
+    el.viewToggleBtn.setAttribute("aria-pressed", String(thumbView));
+  }
+
+  function updateQualityButton() {
+    el.qualityToggleBtn.textContent = QUALITY_LABELS[currentQuality] || "HD";
+  }
+
+  function openThumbsModal() {
+    if (!currentBook) return;
+    el.thumbsTitle.textContent = `${currentBook.title} (${currentBook.pageCount} pages)`;
+    el.thumbsGrid.innerHTML = "";
+    const savedPages = new Set(bookmarks[currentBook.id] || []);
+    const frag = document.createDocumentFragment();
+    currentBook.pages.forEach((filename, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `thumb-item${idx === currentPageIdx ? " active" : ""}`;
+      btn.innerHTML = `
+        <img loading="lazy" alt="Page ${idx + 1}" src="${pageUrl(currentBook, "thumb", filename)}" />
+        <span class="thumb-label">${idx + 1}${savedPages.has(idx) ? " ★" : ""}</span>
+      `;
+      btn.addEventListener("click", () => {
+        closeThumbsModal();
+        showPage(idx);
+      });
+      frag.appendChild(btn);
+    });
+    el.thumbsGrid.appendChild(frag);
+    el.thumbsModal.classList.remove("hidden");
+    el.thumbsModal.setAttribute("aria-hidden", "false");
+    const activeItem = el.thumbsGrid.querySelector(".thumb-item.active");
+    if (activeItem) activeItem.scrollIntoView({ block: "center" });
+  }
+
+  function closeThumbsModal() {
+    el.thumbsModal.classList.add("hidden");
+    el.thumbsModal.setAttribute("aria-hidden", "true");
   }
 
   function applyReadingMode(mode) {
@@ -296,6 +369,10 @@
       renderLibrary();
     });
 
+    el.viewToggleBtn.addEventListener("click", () => {
+      applyViewMode(!thumbView);
+    });
+
     el.bookmarksFilterBtn.addEventListener("click", () => {
       onlySaved = !onlySaved;
       el.bookmarksFilterBtn.setAttribute("aria-pressed", String(onlySaved));
@@ -303,6 +380,15 @@
     });
 
     el.closeReaderBtn.addEventListener("click", () => closeReader(false));
+    el.thumbsGridBtn.addEventListener("click", openThumbsModal);
+    el.closeThumbsBtn.addEventListener("click", closeThumbsModal);
+
+    el.qualityToggleBtn.addEventListener("click", () => {
+      currentQuality = QUALITIES[(QUALITIES.indexOf(currentQuality) + 1) % QUALITIES.length];
+      localStorage.setItem(QUALITY_KEY, currentQuality);
+      updateQualityButton();
+      showPage(currentPageIdx);
+    });
 
     el.dirToggleBtn.addEventListener("click", () => {
       currentDir = currentDir === "rtl" ? "ltr" : "rtl";
