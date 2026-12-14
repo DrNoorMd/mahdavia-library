@@ -506,6 +506,34 @@ html, body {
   color: rgba(235, 242, 238, 0.13);
 }
 
+.page-margin-header,
+.page-margin-footer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: rgba(20, 61, 43, 0.78);
+  pointer-events: none;
+  user-select: none;
+  z-index: 4;
+}
+
+.page-margin-header {
+  top: 6px;
+}
+
+.page-margin-footer {
+  bottom: 6px;
+}
+
+.reader-stage.mode-night .page-margin-header,
+.reader-stage.mode-night .page-margin-footer {
+  color: rgba(235, 242, 238, 0.78);
+}
+
 .book-spread.zoomed .page-image {
   max-width: none;
   max-height: none;
@@ -812,6 +840,8 @@ html, body {
         <div id="bookSpread" class="book-spread dir-rtl">
           <div class="page-slot page-slot-primary">
             <img id="pageImage" class="page-image" alt="Book page" draggable="false" />
+            <div class="page-margin-header" aria-hidden="true">www.IshqNama.com</div>
+            <div class="page-margin-footer" aria-hidden="true">www.IshqNama.com</div>
             <div class="page-watermark" aria-hidden="true">
               <span>دار المعارف المهدويه</span>
               <span>دار المعارف المهدويه</span>
@@ -821,6 +851,8 @@ html, body {
           <div id="bookSpine" class="book-spine hidden" aria-hidden="true"></div>
           <div id="pageSlot2" class="page-slot page-slot-secondary hidden">
             <img id="pageImage2" class="page-image" alt="Facing book page" draggable="false" />
+            <div class="page-margin-header" aria-hidden="true">www.IshqNama.com</div>
+            <div class="page-margin-footer" aria-hidden="true">www.IshqNama.com</div>
             <div class="page-watermark" aria-hidden="true">
               <span>دار المعارف المهدويه</span>
               <span>دار المعارف المهدويه</span>
@@ -831,6 +863,8 @@ html, body {
         <div id="flipOverlay" class="flip-overlay hidden" aria-hidden="true">
           <div class="flip-leaf">
             <img id="flipImage" class="page-image" alt="" draggable="false" />
+            <div class="page-margin-header" aria-hidden="true">www.IshqNama.com</div>
+            <div class="page-margin-footer" aria-hidden="true">www.IshqNama.com</div>
             <div class="page-watermark" aria-hidden="true">
               <span>دار المعارف المهدويه</span>
               <span>دار المعارف المهدويه</span>
