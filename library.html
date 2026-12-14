@@ -442,6 +442,7 @@ html, body {
   align-items: center;
   justify-content: center;
   position: relative;
+  overflow: hidden;
   backface-visibility: hidden;
 }
 
@@ -474,22 +475,22 @@ html, body {
 
 .page-watermark {
   position: absolute;
-  inset: 0;
+  inset: -15%;
   pointer-events: none;
   user-select: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-evenly;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(5, 1fr);
+  place-items: center;
   overflow: hidden;
   z-index: 3;
 }
 
 .page-watermark span {
   font-family: "Traditional Arabic", "Amiri", "Noto Naskh Arabic", "Segoe UI", serif;
-  font-size: clamp(1.15rem, 3.4vw, 2.1rem);
+  font-size: clamp(0.85rem, 2.3vw, 1.35rem);
   font-weight: 700;
-  color: rgba(20, 61, 43, 0.13);
+  color: rgba(20, 61, 43, 0.12);
   transform: rotate(-28deg);
   white-space: nowrap;
   letter-spacing: 0.02em;
@@ -497,7 +498,7 @@ html, body {
 }
 
 .reader-stage.mode-night .page-watermark span {
-  color: rgba(235, 242, 238, 0.14);
+  color: rgba(235, 242, 238, 0.13);
 }
 
 .book-spread.zoomed .page-image {
@@ -953,6 +954,7 @@ html, body {
     updateQualityButton();
     updateSpreadButton();
     updateSoundButton();
+    populateWatermarks();
     registerServiceWorker();
 
     try {
@@ -1262,6 +1264,17 @@ html, body {
 
   function updateSoundButton() {
     el.soundToggleBtn.textContent = soundEnabled ? "🔊" : "🔇";
+  }
+
+  function populateWatermarks() {
+    document.querySelectorAll(".page-watermark").forEach((box) => {
+      box.innerHTML = "";
+      for (let i = 0; i < 15; i++) {
+        const span = document.createElement("span");
+        span.textContent = "دار المعارف المهدويه";
+        box.appendChild(span);
+      }
+    });
   }
 
   function applyViewMode(isThumb) {

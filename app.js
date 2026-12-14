@@ -105,6 +105,7 @@
     updateQualityButton();
     updateSpreadButton();
     updateSoundButton();
+    populateWatermarks();
     registerServiceWorker();
 
     try {
@@ -409,6 +410,17 @@
 
   function updateSoundButton() {
     el.soundToggleBtn.textContent = soundEnabled ? "🔊" : "🔇";
+  }
+
+  function populateWatermarks() {
+    document.querySelectorAll(".page-watermark").forEach((box) => {
+      box.innerHTML = "";
+      for (let i = 0; i < 15; i++) {
+        const span = document.createElement("span");
+        span.textContent = "دار المعارف المهدويه";
+        box.appendChild(span);
+      }
+    });
   }
 
   function applyViewMode(isThumb) {

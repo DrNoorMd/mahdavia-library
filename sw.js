@@ -1,4 +1,4 @@
-const APP_CACHE = "mahdavia-lib-shell-v5";
+const APP_CACHE = "mahdavia-lib-shell-v6";
 const PAGE_CACHE = "mahdavia-lib-pages-v1";
 
 const SHELL_ASSETS = [
