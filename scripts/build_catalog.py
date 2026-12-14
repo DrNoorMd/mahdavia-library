@@ -103,7 +103,7 @@ def main() -> None:
             continue
 
         if args.copy_to is not None:
-            for tier in ("thumb", "preview", "reader"):
+            for tier in ("thumb", "preview"):
                 copy_tier(folder / tier, args.copy_to / folder.name / tier)
 
         title, language, direction = parse_book_meta(folder.name)
