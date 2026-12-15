@@ -8,6 +8,8 @@
   const ZOOM_KEY = "mahdavia_lib_zoom_v1";
   const INK_KEY = "mahdavia_lib_ink_v1";
   const SOUND_KEY = "mahdavia_lib_sound_v1";
+  const OFFLINE_KEY = "mahdavia_lib_offline_v1";
+  const PAGE_CACHE = "mahdavia-lib-pages-v1";
   const MODES = ["day", "sepia", "night"];
   const ZOOMS = [100, 140, 180];
 
@@ -37,6 +39,7 @@
 
   const progress = loadJson(PROGRESS_KEY, {});
   const bookmarks = loadJson(BOOKMARKS_KEY, {});
+  const offlineBooks = loadJson(OFFLINE_KEY, {});
 
   const el = {
     libraryView: document.getElementById("libraryView"),
@@ -61,6 +64,7 @@
     dirToggleBtn: document.getElementById("dirToggleBtn"),
     modeToggleBtn: document.getElementById("modeToggleBtn"),
     inkToggleBtn: document.getElementById("inkToggleBtn"),
+    offlineBookBtn: document.getElementById("offlineBookBtn"),
     soundToggleBtn: document.getElementById("soundToggleBtn"),
     bookmarkPageBtn: document.getElementById("bookmarkPageBtn"),
     thumbsModal: document.getElementById("thumbsModal"),
@@ -165,18 +169,31 @@
     const pct = book.pageCount > 1 ? Math.round(((lastIdx + 1) / book.pageCount) * 100) : 0;
     const hasProgress = progress[book.id] !== undefined;
 
+    const isOffline = Boolean(offlineBooks[book.id]);
+    const canOffline = "caches" in window && location.protocol.startsWith("http");
+
     card.innerHTML = `
       <div class="book-thumb-wrap">
         <img class="book-thumb" loading="lazy" alt="${escapeHtml(book.title)}" src="${pageUrl(book, "thumb", book.cover)}" />
-        <span class="book-lang-badge">${escapeHtml(book.language)}</span>
+        <span class="book-lang-badge" data-lang="${escapeHtml(book.language)}">${escapeHtml(book.language)}</span>
         <span class="book-dir-badge">${book.dir.toUpperCase()}</span>
       </div>
       <div class="book-info">
         <div class="book-title">${escapeHtml(book.title)}</div>
-        <div class="book-meta">${book.pageCount} pages${hasProgress ? ` · p.${lastIdx + 1}` : ""}</div>
+        <div class="book-meta-row">
+          <span class="book-meta">${book.pageCount} pages${hasProgress ? ` · p.${lastIdx + 1}` : ""}</span>
+          ${canOffline ? `<span class="offline-chip${isOffline ? " saved" : ""}" role="button" tabindex="0" title="Save for offline reading">${isOffline ? "✓ Offline" : "↓ Save"}</span>` : ""}
+        </div>
       </div>
       ${hasProgress ? `<div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>` : ""}
     `;
+    const offlineChip = card.querySelector(".offline-chip");
+    if (offlineChip) {
+      offlineChip.addEventListener("click", (e) => {
+        e.stopPropagation();
+        saveBookOffline(book, offlineChip);
+      });
+    }
     card.addEventListener("click", () => openBook(book.id, lastIdx));
     return card;
   }
@@ -230,6 +247,7 @@
     el.pageSlider.min = "1";
     el.pageSlider.max = String(book.pageCount);
     updateDirButton();
+    updateOfflineButton();
 
     if (pushHash) {
       history.pushState({ bookId, pageIdx: currentPageIdx }, "", `#book=${encodeURIComponent(bookId)}&page=${currentPageIdx + 1}`);
@@ -585,6 +603,58 @@
     }
   }
 
+  function updateOfflineButton() {
+    const canOffline = "caches" in window && location.protocol.startsWith("http");
+    el.offlineBookBtn.classList.toggle("hidden", !canOffline);
+    if (!currentBook || !canOffline) return;
+    const saved = Boolean(offlineBooks[currentBook.id]);
+    el.offlineBookBtn.textContent = saved ? "✓" : "↓";
+    el.offlineBookBtn.setAttribute("aria-pressed", String(saved));
+  }
+
+  async function saveBookOffline(book, labelEl) {
+    if (!("caches" in window) || !location.protocol.startsWith("http")) return;
+    if (labelEl.dataset.busy === "1") return;
+    labelEl.dataset.busy = "1";
+    try {
+      const cache = await caches.open(PAGE_CACHE);
+      const urls = [];
+      for (const file of book.pages) {
+        urls.push(pageUrl(book, "thumb", file));
+        urls.push(pageUrl(book, "preview", file));
+      }
+      let done = 0;
+      const batchSize = 6;
+      for (let i = 0; i < urls.length; i += batchSize) {
+        const chunk = urls.slice(i, i + batchSize);
+        await Promise.all(
+          chunk.map(async (u) => {
+            const hit = await cache.match(u);
+            if (!hit) {
+              const res = await fetch(u);
+              if (res.ok) await cache.put(u, res);
+            }
+            done++;
+          })
+        );
+        const pct = Math.round((done / urls.length) * 100);
+        labelEl.textContent = `${pct}%`;
+      }
+      offlineBooks[book.id] = true;
+      saveJson(OFFLINE_KEY, offlineBooks);
+      if (labelEl === el.offlineBookBtn) {
+        updateOfflineButton();
+      } else {
+        labelEl.textContent = "✓ Offline";
+        labelEl.classList.add("saved");
+      }
+    } catch {
+      labelEl.textContent = "Retry";
+    } finally {
+      delete labelEl.dataset.busy;
+    }
+  }
+
   function updateSoundButton() {
     el.soundToggleBtn.textContent = soundEnabled ? "🔊" : "🔇";
   }
@@ -753,6 +823,10 @@
 
     el.inkToggleBtn.addEventListener("click", () => {
       applyInkBoost(!inkBoost);
+    });
+
+    el.offlineBookBtn.addEventListener("click", () => {
+      if (currentBook) saveBookOffline(currentBook, el.offlineBookBtn);
     });
 
     el.soundToggleBtn.addEventListener("click", () => {
