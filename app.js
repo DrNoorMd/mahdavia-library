@@ -583,6 +583,8 @@
     el.bookSpread.classList.remove("zoomed", "zoom-140", "zoom-180");
     if (currentZoom === 140) el.bookSpread.classList.add("zoom-140");
     else if (currentZoom === 180) el.bookSpread.classList.add("zoom-180");
+    el.zoomContainer.classList.toggle("is-zoomed", currentZoom > 100);
+    el.readerStage.style.cursor = scrollMode || currentZoom > 100 ? "default" : "";
     el.zoomToggleBtn.textContent = `${currentZoom}%`;
   }
 
@@ -789,6 +791,12 @@
       localStorage.setItem(LAYOUT_KEY, scrollMode ? "scroll" : "page");
       updateLayoutButton();
       if (currentBook) showPage(currentPageIdx);
+    });
+
+    el.zoomContainer.addEventListener("click", (e) => {
+      if (currentZoom > 100 && !scrollMode && !e.target.closest(".reader-bar")) {
+        el.readerView.classList.toggle("hud-hidden");
+      }
     });
 
     el.scrollContainer.addEventListener("click", () => {

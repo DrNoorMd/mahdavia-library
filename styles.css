@@ -629,17 +629,60 @@ html, body {
   height: auto;
 }
 
-.book-spread.zoomed .page-image,
+.zoom-container.is-zoomed {
+  display: block;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.zoom-container.is-zoomed ~ .tap-zone {
+  pointer-events: none;
+}
+
+.book-spread.zoom-140,
+.book-spread.zoom-180 {
+  max-width: none;
+  max-height: none;
+  height: auto;
+  width: max-content;
+  min-width: 100%;
+  margin: auto;
+  padding: 56px 12px 64px;
+}
+
+.book-spread.zoom-140 .page-slot,
+.book-spread.zoom-180 .page-slot {
+  max-width: none;
+  height: auto;
+  overflow: visible;
+}
+
+.book-spread.zoom-140 .page-frame,
+.book-spread.zoom-180 .page-frame {
+  max-width: none;
+  max-height: none;
+}
+
 .book-spread.zoom-140 .page-image {
   max-width: none;
   max-height: none;
-  width: 140%;
+  width: 140vw;
+  height: auto;
 }
 
 .book-spread.zoom-180 .page-image {
   max-width: none;
   max-height: none;
-  width: 180%;
+  width: 180vw;
+  height: auto;
+}
+
+.book-spread.spread-2p.zoom-140 .page-image {
+  width: 70vw;
+}
+
+.book-spread.spread-2p.zoom-180 .page-image {
+  width: 90vw;
 }
 
 /* Realistic Flash-style 3D Page-Curl Overlay */
