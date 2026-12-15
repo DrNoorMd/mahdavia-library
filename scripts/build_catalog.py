@@ -72,13 +72,17 @@ def main() -> None:
     parser.add_argument("--out", type=Path, default=Path("catalog.json"))
     parser.add_argument("--copy-to", type=Path, default=None, help="Optional dir to stage thumb/preview/reader")
     parser.add_argument("--books", nargs="*", default=None, help="Specific folder names to include")
+    parser.add_argument("--books-file", type=Path, default=None, help="Text file with one folder name per line")
     parser.add_argument("--cdn-base", default="", help="Optional CDN base URL (empty for same-origin)")
     args = parser.parse_args()
 
     if not args.source.is_dir():
         raise SystemExit(f"Source directory not found: {args.source}")
 
-    if args.books:
+    if args.books_file:
+        names = [line.strip() for line in args.books_file.read_text(encoding="utf-8-sig").splitlines() if line.strip()]
+        folders = [args.source / name for name in names]
+    elif args.books:
         folders = [args.source / name for name in args.books]
     else:
         folders = sorted(
@@ -90,13 +94,15 @@ def main() -> None:
         if not folder.is_dir():
             print(f"[skip] missing folder: {folder.name}")
             continue
-        reader_dir = folder / "reader"
-        if not reader_dir.is_dir():
-            print(f"[skip] no reader/: {folder.name}")
+        page_dir = folder / "preview"
+        if not page_dir.is_dir():
+            page_dir = folder / "reader"
+        if not page_dir.is_dir():
+            print(f"[skip] no preview/ or reader/: {folder.name}")
             continue
 
         pages = sorted(
-            p.name for p in reader_dir.iterdir() if p.is_file() and p.suffix.lower() == ".webp"
+            p.name for p in page_dir.iterdir() if p.is_file() and p.suffix.lower() == ".webp"
         )
         if not pages:
             print(f"[skip] 0 pages: {folder.name}")
