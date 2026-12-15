@@ -287,9 +287,29 @@
     }
   }
 
-  function triggerFlipAnimation(turnSign, prevSrc) {
+  function getTurningPageSrc(turnLeft) {
+    if (!spread2p) return el.pageImage.currentSrc || el.pageImage.src;
+    const hasSecond = !el.pageSlot2.classList.contains("hidden");
+    if (!hasSecond) return el.pageImage.currentSrc || el.pageImage.src;
+    // Turning left peels the right-hand page around the spine; turning right peels the left-hand page
+    const usePrimary = currentDir === "rtl" ? turnLeft : !turnLeft;
+    const img = usePrimary ? el.pageImage : el.pageImage2;
+    return img.currentSrc || img.src || el.pageImage.currentSrc || el.pageImage.src;
+  }
+
+  function triggerFlipAnimation(turnSign, prevSrcLeft, prevSrcRight) {
     if (flipTimer) clearTimeout(flipTimer);
-    el.flipOverlay.classList.remove("turn-left", "turn-right", "fold-left", "fold-right", "manual-curl", "manual-release");
+    el.flipOverlay.classList.remove(
+      "turn-left",
+      "turn-right",
+      "fold-left",
+      "fold-right",
+      "spread-2p",
+      "spine-left-turn",
+      "spine-right-turn",
+      "manual-curl",
+      "manual-release"
+    );
     const flipLeaf = el.flipOverlay.querySelector(".flip-leaf");
     const flipFold = el.flipOverlay.querySelector(".flip-fold-corner");
     if (flipLeaf) {
@@ -302,29 +322,47 @@
       flipFold.style.height = "";
       flipFold.style.opacity = "";
     }
-    if (!turnSign || !prevSrc) {
+    if (!turnSign) {
       el.flipOverlay.classList.add("hidden");
       return;
     }
 
-    el.flipImage.src = prevSrc;
+    const turnLeft = currentDir === "rtl" ? turnSign < 0 : turnSign > 0;
+    const chosenSrc = turnLeft ? prevSrcRight : prevSrcLeft;
+    if (!chosenSrc) {
+      el.flipOverlay.classList.add("hidden");
+      return;
+    }
+
+    el.flipImage.src = chosenSrc;
     el.flipOverlay.classList.remove("hidden");
+    if (spread2p) {
+      el.flipOverlay.classList.add("spread-2p", turnLeft ? "spine-left-turn" : "spine-right-turn");
+    }
     void el.flipOverlay.offsetWidth;
 
-    const turnLeft = currentDir === "rtl" ? turnSign < 0 : turnSign > 0;
     el.flipOverlay.classList.add(turnLeft ? "turn-left" : "turn-right");
     el.flipOverlay.classList.add(turnLeft ? "fold-right" : "fold-left");
     playPageTurnSound();
 
     flipTimer = setTimeout(() => {
       el.flipOverlay.classList.add("hidden");
-      el.flipOverlay.classList.remove("turn-left", "turn-right", "fold-left", "fold-right");
+      el.flipOverlay.classList.remove(
+        "turn-left",
+        "turn-right",
+        "fold-left",
+        "fold-right",
+        "spread-2p",
+        "spine-left-turn",
+        "spine-right-turn"
+      );
     }, 630);
   }
 
   function showPage(idx, turnSign = 0) {
     if (!currentBook) return;
-    const prevSrc = turnSign ? el.pageImage.currentSrc || el.pageImage.src : "";
+    const prevSrcLeft = turnSign ? getTurningPageSrc(false) : "";
+    const prevSrcRight = turnSign ? getTurningPageSrc(true) : "";
     currentPageIdx = Math.max(0, Math.min(idx, currentBook.pageCount - 1));
     const filename = currentBook.pages[currentPageIdx];
     const hasSecond = spread2p && currentPageIdx + 1 < currentBook.pageCount;
@@ -347,7 +385,7 @@
     progress[currentBook.id] = { pageIdx: currentPageIdx, updatedAt: Date.now() };
     saveJson(PROGRESS_KEY, progress);
 
-    triggerFlipAnimation(turnSign, prevSrc);
+    triggerFlipAnimation(turnSign, prevSrcLeft, prevSrcRight);
     loadSlotImage(el.pageImage, filename, token, true);
     if (hasSecond) {
       loadSlotImage(el.pageImage2, currentBook.pages[currentPageIdx + 1], token, false);
@@ -568,7 +606,15 @@
 
     function resetManualFlip() {
       el.flipOverlay.classList.add("hidden");
-      el.flipOverlay.classList.remove("manual-curl", "manual-release", "fold-left", "fold-right");
+      el.flipOverlay.classList.remove(
+        "manual-curl",
+        "manual-release",
+        "fold-left",
+        "fold-right",
+        "spread-2p",
+        "spine-left-turn",
+        "spine-right-turn"
+      );
       flipLeaf.style.transform = "";
       flipLeaf.style.transformOrigin = "";
       flipLeaf.style.filter = "";
@@ -594,7 +640,8 @@
         active: false,
         turnSign: 0,
         targetIdx: currentPageIdx,
-        prevSrc: el.pageImage.currentSrc || el.pageImage.src,
+        prevSrcLeft: getTurningPageSrc(false),
+        prevSrcRight: getTurningPageSrc(true),
       };
     });
 
@@ -619,9 +666,21 @@
         suppressNextTap = true;
 
         if (flipTimer) clearTimeout(flipTimer);
-        el.flipOverlay.classList.remove("turn-left", "turn-right", "manual-release", "hidden");
+        const turnLeftInit = dx < 0;
+        el.flipOverlay.classList.remove(
+          "turn-left",
+          "turn-right",
+          "manual-release",
+          "spread-2p",
+          "spine-left-turn",
+          "spine-right-turn",
+          "hidden"
+        );
         el.flipOverlay.classList.add("manual-curl");
-        el.flipImage.src = dragState.prevSrc;
+        if (spread2p) {
+          el.flipOverlay.classList.add("spread-2p", turnLeftInit ? "spine-left-turn" : "spine-right-turn");
+        }
+        el.flipImage.src = turnLeftInit ? dragState.prevSrcRight : dragState.prevSrcLeft;
 
         // Reveal target page underneath while curling current page on top
         el.pageImage.src = pageUrl(currentBook, "preview", currentBook.pages[nextIdx]);

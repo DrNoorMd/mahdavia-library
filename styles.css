@@ -565,6 +565,25 @@ html, body {
   will-change: transform, filter;
 }
 
+/* In 2-page spread mode, position the turning leaf on the left or right half so it pivots at the center spine */
+.flip-overlay.spread-2p .flip-leaf {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 49%;
+  max-width: 49%;
+}
+
+.flip-overlay.spread-2p.spine-left-turn .flip-leaf {
+  left: 50.5%;
+  justify-content: flex-start;
+}
+
+.flip-overlay.spread-2p.spine-right-turn .flip-leaf {
+  right: 50.5%;
+  justify-content: flex-end;
+}
+
 .flip-front,
 .flip-back {
   height: 100%;
