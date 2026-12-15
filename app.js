@@ -15,6 +15,7 @@
   let activeLang = "All";
   let onlySaved = false;
   let thumbView = localStorage.getItem(VIEW_KEY) === "thumbs";
+  let thumbsOnlyBookmarked = false;
   let scrollMode = localStorage.getItem(LAYOUT_KEY) === "scroll";
   let spread2p = localStorage.getItem(SPREAD_KEY) === "2p";
   let currentZoom = ZOOMS.includes(Number(localStorage.getItem(ZOOM_KEY)))
@@ -64,6 +65,7 @@
     bookmarkPageBtn: document.getElementById("bookmarkPageBtn"),
     thumbsModal: document.getElementById("thumbsModal"),
     thumbsTitle: document.getElementById("thumbsTitle"),
+    thumbsBookmarkFilterBtn: document.getElementById("thumbsBookmarkFilterBtn"),
     thumbsGrid: document.getElementById("thumbsGrid"),
     closeThumbsBtn: document.getElementById("closeThumbsBtn"),
     readerStage: document.getElementById("readerStage"),
@@ -461,6 +463,9 @@
     const prevSrcLeft = turnSign ? getTurningPageSrc(false) : "";
     const prevSrcRight = turnSign ? getTurningPageSrc(true) : "";
     currentPageIdx = Math.max(0, Math.min(idx, currentBook.pageCount - 1));
+    if (!scrollMode && spread2p && currentPageIdx > 0 && currentPageIdx % 2 === 0) {
+      currentPageIdx -= 1; // align facing spreads to (2-3), (4-5), etc. after cover (1)
+    }
     applyReaderLayout();
 
     if (scrollMode) {
@@ -477,7 +482,7 @@
     }
 
     const filename = currentBook.pages[currentPageIdx];
-    const hasSecond = spread2p && currentPageIdx + 1 < currentBook.pageCount;
+    const hasSecond = spread2p && currentPageIdx > 0 && currentPageIdx + 1 < currentBook.pageCount;
     const token = ++pageLoadToken;
 
     applyZoomLevel(currentZoom);
@@ -515,9 +520,17 @@
 
   function stepPage(directionSign) {
     if (!currentBook) return;
-    const step = spread2p ? 2 : 1;
-    const rawNext = currentPageIdx + directionSign * step;
-    const clamped = Math.max(0, Math.min(rawNext, currentBook.pageCount - 1));
+    let targetIdx = currentPageIdx;
+    if (!scrollMode && spread2p) {
+      if (directionSign > 0) {
+        targetIdx = currentPageIdx === 0 ? 1 : currentPageIdx + 2;
+      } else {
+        targetIdx = currentPageIdx <= 1 ? 0 : currentPageIdx - 2;
+      }
+    } else {
+      targetIdx = currentPageIdx + directionSign;
+    }
+    const clamped = Math.max(0, Math.min(targetIdx, currentBook.pageCount - 1));
     if (clamped !== currentPageIdx) {
       showPage(clamped, directionSign);
     }
@@ -594,13 +607,18 @@
     el.viewToggleBtn.setAttribute("aria-pressed", String(thumbView));
   }
 
-  function openThumbsModal() {
+  function renderThumbsGrid() {
     if (!currentBook) return;
-    el.thumbsTitle.textContent = `${currentBook.title} (${currentBook.pageCount} pages)`;
-    el.thumbsGrid.innerHTML = "";
     const savedPages = new Set(bookmarks[currentBook.id] || []);
+    el.thumbsTitle.textContent = thumbsOnlyBookmarked
+      ? `Saved Pages (${savedPages.size})`
+      : `${currentBook.title} (${currentBook.pageCount} pages)`;
+    el.thumbsGrid.innerHTML = "";
     const frag = document.createDocumentFragment();
+    let rendered = 0;
     currentBook.pages.forEach((filename, idx) => {
+      if (thumbsOnlyBookmarked && !savedPages.has(idx)) return;
+      rendered++;
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = `thumb-item${idx === currentPageIdx ? " active" : ""}`;
@@ -614,7 +632,21 @@
       });
       frag.appendChild(btn);
     });
+    if (rendered === 0) {
+      const msg = document.createElement("p");
+      msg.className = "empty-state";
+      msg.style.gridColumn = "1 / -1";
+      msg.textContent = "No bookmarked pages in this book yet.";
+      frag.appendChild(msg);
+    }
     el.thumbsGrid.appendChild(frag);
+  }
+
+  function openThumbsModal() {
+    if (!currentBook) return;
+    thumbsOnlyBookmarked = false;
+    el.thumbsBookmarkFilterBtn.setAttribute("aria-pressed", "false");
+    renderThumbsGrid();
     el.thumbsModal.classList.remove("hidden");
     el.thumbsModal.setAttribute("aria-hidden", "false");
     const activeItem = el.thumbsGrid.querySelector(".thumb-item.active");
@@ -675,6 +707,11 @@
 
     el.closeReaderBtn.addEventListener("click", () => closeReader(false));
     el.thumbsGridBtn.addEventListener("click", openThumbsModal);
+    el.thumbsBookmarkFilterBtn.addEventListener("click", () => {
+      thumbsOnlyBookmarked = !thumbsOnlyBookmarked;
+      el.thumbsBookmarkFilterBtn.setAttribute("aria-pressed", String(thumbsOnlyBookmarked));
+      renderThumbsGrid();
+    });
     el.closeThumbsBtn.addEventListener("click", closeThumbsModal);
 
     el.layoutToggleBtn.addEventListener("click", () => {
@@ -827,8 +864,13 @@
       if (!dragState.active) {
         if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy) * 1.15) return;
         const turnSign = currentDir === "rtl" ? (dx > 0 ? 1 : -1) : (dx < 0 ? 1 : -1);
-        const step = spread2p ? 2 : 1;
-        const nextIdx = Math.max(0, Math.min(currentPageIdx + turnSign * step, currentBook.pageCount - 1));
+        let rawNext = currentPageIdx + turnSign;
+        if (spread2p) {
+          rawNext = turnSign > 0
+            ? (currentPageIdx === 0 ? 1 : currentPageIdx + 2)
+            : (currentPageIdx <= 1 ? 0 : currentPageIdx - 2);
+        }
+        const nextIdx = Math.max(0, Math.min(rawNext, currentBook.pageCount - 1));
         if (nextIdx === currentPageIdx) {
           dragState = null;
           return;

@@ -124,7 +124,10 @@
     <div id="thumbsModal" class="thumbs-modal hidden" aria-hidden="true">
       <div class="thumbs-header">
         <span id="thumbsTitle" class="thumbs-title">Pages</span>
-        <button id="closeThumbsBtn" class="reader-btn" type="button">Close</button>
+        <div class="header-actions">
+          <button id="thumbsBookmarkFilterBtn" class="reader-btn" type="button" aria-pressed="false" title="Show bookmarked pages only">★ Saved</button>
+          <button id="closeThumbsBtn" class="reader-btn" type="button">Close</button>
+        </div>
       </div>
       <div id="thumbsGrid" class="thumbs-grid"></div>
     </div>
