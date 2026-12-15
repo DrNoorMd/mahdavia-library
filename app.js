@@ -5,9 +5,11 @@
   const VIEW_KEY = "mahdavia_lib_view_v1";
   const LAYOUT_KEY = "mahdavia_lib_layout_v1";
   const SPREAD_KEY = "mahdavia_lib_spread_v1";
+  const ZOOM_KEY = "mahdavia_lib_zoom_v1";
   const INK_KEY = "mahdavia_lib_ink_v1";
   const SOUND_KEY = "mahdavia_lib_sound_v1";
   const MODES = ["day", "sepia", "night"];
+  const ZOOMS = [100, 140, 180];
 
   let catalog = { cdnBase: "", books: [] };
   let activeLang = "All";
@@ -15,7 +17,11 @@
   let thumbView = localStorage.getItem(VIEW_KEY) === "thumbs";
   let scrollMode = localStorage.getItem(LAYOUT_KEY) === "scroll";
   let spread2p = localStorage.getItem(SPREAD_KEY) === "2p";
+  let currentZoom = ZOOMS.includes(Number(localStorage.getItem(ZOOM_KEY)))
+    ? Number(localStorage.getItem(ZOOM_KEY))
+    : 100;
   let inkBoost = localStorage.getItem(INK_KEY) === "on";
+  let wakeLock = null;
   let scrollObserver = null;
   let soundEnabled = localStorage.getItem(SOUND_KEY) !== "off";
   let audioCtx = null;
@@ -50,6 +56,7 @@
     thumbsGridBtn: document.getElementById("thumbsGridBtn"),
     layoutToggleBtn: document.getElementById("layoutToggleBtn"),
     spreadToggleBtn: document.getElementById("spreadToggleBtn"),
+    zoomToggleBtn: document.getElementById("zoomToggleBtn"),
     dirToggleBtn: document.getElementById("dirToggleBtn"),
     modeToggleBtn: document.getElementById("modeToggleBtn"),
     inkToggleBtn: document.getElementById("inkToggleBtn"),
@@ -105,6 +112,7 @@
     applyReadingMode(currentMode);
     applyInkBoost(inkBoost);
     applyViewMode(thumbView);
+    applyZoomLevel(currentZoom);
     updateLayoutButton();
     updateSpreadButton();
     updateSoundButton();
@@ -224,11 +232,13 @@
     if (pushHash) {
       history.pushState({ bookId, pageIdx: currentPageIdx }, "", `#book=${encodeURIComponent(bookId)}&page=${currentPageIdx + 1}`);
     }
+    requestWakeLock();
     showPage(currentPageIdx);
   }
 
   function closeReader(fromPopState = false) {
     if (!currentBook) return;
+    releaseWakeLock();
     closeThumbsModal();
     if (scrollObserver) {
       scrollObserver.disconnect();
@@ -381,6 +391,7 @@
     el.tapCenter.classList.toggle("hidden", scrollMode);
     el.tapRight.classList.toggle("hidden", scrollMode);
     el.spreadToggleBtn.classList.toggle("hidden", scrollMode);
+    el.zoomToggleBtn.classList.toggle("hidden", scrollMode);
     el.readerStage.style.cursor = scrollMode ? "default" : "";
   }
 
@@ -469,7 +480,7 @@
     const hasSecond = spread2p && currentPageIdx + 1 < currentBook.pageCount;
     const token = ++pageLoadToken;
 
-    el.bookSpread.classList.remove("zoomed");
+    applyZoomLevel(currentZoom);
     el.bookSpread.classList.toggle("spread-2p", spread2p);
     el.bookSpread.classList.toggle("dir-rtl", currentDir === "rtl");
     el.bookSpread.classList.toggle("dir-ltr", currentDir !== "rtl");
@@ -533,6 +544,32 @@
     localStorage.setItem(INK_KEY, inkBoost ? "on" : "off");
     el.readerStage.classList.toggle("ink-boost", inkBoost);
     el.inkToggleBtn.setAttribute("aria-pressed", String(inkBoost));
+  }
+
+  function applyZoomLevel(level) {
+    currentZoom = ZOOMS.includes(level) ? level : 100;
+    localStorage.setItem(ZOOM_KEY, String(currentZoom));
+    el.bookSpread.classList.remove("zoomed", "zoom-140", "zoom-180");
+    if (currentZoom === 140) el.bookSpread.classList.add("zoom-140");
+    else if (currentZoom === 180) el.bookSpread.classList.add("zoom-180");
+    el.zoomToggleBtn.textContent = `${currentZoom}%`;
+  }
+
+  async function requestWakeLock() {
+    if (!("wakeLock" in navigator) || wakeLock) return;
+    try {
+      wakeLock = await navigator.wakeLock.request("screen");
+      wakeLock.addEventListener("release", () => { wakeLock = null; });
+    } catch {
+      // Ignore if device battery saver or browser blocks wake lock
+    }
+  }
+
+  function releaseWakeLock() {
+    if (wakeLock) {
+      wakeLock.release().catch(() => {});
+      wakeLock = null;
+    }
   }
 
   function updateSoundButton() {
@@ -658,6 +695,15 @@
       if (currentBook) showPage(currentPageIdx);
     });
 
+    el.zoomToggleBtn.addEventListener("click", () => {
+      const nextZoom = ZOOMS[(ZOOMS.indexOf(currentZoom) + 1) % ZOOMS.length];
+      applyZoomLevel(nextZoom);
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && currentBook) requestWakeLock();
+    });
+
     el.dirToggleBtn.addEventListener("click", () => {
       currentDir = currentDir === "rtl" ? "ltr" : "rtl";
       updateDirButton();
@@ -711,7 +757,7 @@
       if (suppressNextTap) { suppressNextTap = false; return; }
       const now = Date.now();
       if (now - lastCenterTap < 280) {
-        el.bookSpread.classList.toggle("zoomed");
+        applyZoomLevel(currentZoom === 100 ? 140 : 100);
         lastCenterTap = 0;
       } else {
         lastCenterTap = now;
@@ -755,7 +801,7 @@
     }
 
     el.readerStage.addEventListener("pointerdown", (e) => {
-      if (!currentBook || scrollMode || el.bookSpread.classList.contains("zoomed")) return;
+      if (!currentBook || scrollMode || currentZoom > 100) return;
       if (e.button !== 0 && e.pointerType === "mouse") return;
       if (e.target.closest(".reader-bar") || e.target.closest(".thumbs-modal")) return;
       dragState = {

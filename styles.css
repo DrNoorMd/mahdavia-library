@@ -571,10 +571,17 @@ html, body {
   height: auto;
 }
 
-.book-spread.zoomed .page-image {
+.book-spread.zoomed .page-image,
+.book-spread.zoom-140 .page-image {
   max-width: none;
   max-height: none;
-  width: 170%;
+  width: 140%;
+}
+
+.book-spread.zoom-180 .page-image {
+  max-width: none;
+  max-height: none;
+  width: 180%;
 }
 
 /* Realistic Flash-style 3D Page-Curl Overlay */
