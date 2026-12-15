@@ -3,6 +3,7 @@
   const BOOKMARKS_KEY = "mahdavia_lib_bookmarks_v1";
   const MODE_KEY = "mahdavia_lib_mode_v1";
   const VIEW_KEY = "mahdavia_lib_view_v1";
+  const LAYOUT_KEY = "mahdavia_lib_layout_v1";
   const SPREAD_KEY = "mahdavia_lib_spread_v1";
   const SOUND_KEY = "mahdavia_lib_sound_v1";
   const MODES = ["day", "sepia", "night"];
@@ -11,7 +12,9 @@
   let activeLang = "All";
   let onlySaved = false;
   let thumbView = localStorage.getItem(VIEW_KEY) === "thumbs";
+  let scrollMode = localStorage.getItem(LAYOUT_KEY) === "scroll";
   let spread2p = localStorage.getItem(SPREAD_KEY) === "2p";
+  let scrollObserver = null;
   let soundEnabled = localStorage.getItem(SOUND_KEY) !== "off";
   let audioCtx = null;
   let flipTimer = null;
@@ -43,6 +46,7 @@
     readerMeta: document.getElementById("readerMeta"),
     closeReaderBtn: document.getElementById("closeReaderBtn"),
     thumbsGridBtn: document.getElementById("thumbsGridBtn"),
+    layoutToggleBtn: document.getElementById("layoutToggleBtn"),
     spreadToggleBtn: document.getElementById("spreadToggleBtn"),
     dirToggleBtn: document.getElementById("dirToggleBtn"),
     modeToggleBtn: document.getElementById("modeToggleBtn"),
@@ -54,6 +58,7 @@
     closeThumbsBtn: document.getElementById("closeThumbsBtn"),
     readerStage: document.getElementById("readerStage"),
     zoomContainer: document.getElementById("zoomContainer"),
+    scrollContainer: document.getElementById("scrollContainer"),
     bookSpread: document.getElementById("bookSpread"),
     bookSpine: document.getElementById("bookSpine"),
     pageSlot2: document.getElementById("pageSlot2"),
@@ -96,6 +101,7 @@
   async function init() {
     applyReadingMode(currentMode);
     applyViewMode(thumbView);
+    updateLayoutButton();
     updateSpreadButton();
     updateSoundButton();
     populateWatermarks();
@@ -220,6 +226,11 @@
   function closeReader(fromPopState = false) {
     if (!currentBook) return;
     closeThumbsModal();
+    if (scrollObserver) {
+      scrollObserver.disconnect();
+      scrollObserver = null;
+    }
+    el.scrollContainer.innerHTML = "";
     currentBook = null;
     el.bookSpread.classList.remove("zoomed");
     el.readerView.classList.add("hidden");
@@ -359,11 +370,97 @@
     }, 630);
   }
 
+  function applyReaderLayout() {
+    el.zoomContainer.classList.toggle("hidden", scrollMode);
+    el.scrollContainer.classList.toggle("hidden", !scrollMode);
+    el.tapLeft.classList.toggle("hidden", scrollMode);
+    el.tapCenter.classList.toggle("hidden", scrollMode);
+    el.tapRight.classList.toggle("hidden", scrollMode);
+    el.spreadToggleBtn.classList.toggle("hidden", scrollMode);
+    el.readerStage.style.cursor = scrollMode ? "default" : "";
+  }
+
+  function renderScrollPages() {
+    if (!currentBook) return;
+    if (scrollObserver) scrollObserver.disconnect();
+    el.scrollContainer.innerHTML = "";
+    const frag = document.createDocumentFragment();
+    currentBook.pages.forEach((filename, idx) => {
+      const item = document.createElement("div");
+      item.className = "scroll-page-item";
+      item.dataset.pageIdx = String(idx);
+      item.innerHTML = `
+        <div class="page-frame">
+          <img class="page-image" loading="lazy" alt="Page ${idx + 1}" src="${pageUrl(currentBook, "preview", filename)}" />
+          <div class="page-margin-header" aria-hidden="true">www.IshqNama.com</div>
+          <div class="page-margin-footer" aria-hidden="true">www.IshqNama.com</div>
+          <div class="page-watermark" aria-hidden="true"></div>
+        </div>
+      `;
+      const wm = item.querySelector(".page-watermark");
+      for (let i = 0; i < 15; i++) {
+        const span = document.createElement("span");
+        span.textContent = "دار المعارف المهدويه";
+        wm.appendChild(span);
+      }
+      frag.appendChild(item);
+    });
+    el.scrollContainer.appendChild(frag);
+
+    scrollObserver = new IntersectionObserver(
+      (entries) => {
+        if (!currentBook || !scrollMode) return;
+        let best = null;
+        for (const entry of entries) {
+          if (entry.isIntersecting && (!best || entry.intersectionRatio > best.intersectionRatio)) {
+            best = entry;
+          }
+        }
+        if (best) {
+          const idx = Number(best.target.dataset.pageIdx);
+          if (!Number.isNaN(idx) && idx !== currentPageIdx) {
+            currentPageIdx = idx;
+            el.pageSlider.value = String(idx + 1);
+            el.readerMeta.textContent = `Page ${idx + 1} of ${currentBook.pageCount}`;
+            updateBookmarkButton();
+            progress[currentBook.id] = { pageIdx: idx, updatedAt: Date.now() };
+            saveJson(PROGRESS_KEY, progress);
+          }
+        }
+      },
+      { root: el.scrollContainer, threshold: [0.35, 0.65] }
+    );
+
+    el.scrollContainer.querySelectorAll(".scroll-page-item").forEach((node) => {
+      scrollObserver.observe(node);
+    });
+  }
+
+  function scrollToPage(idx) {
+    const target = el.scrollContainer.querySelector(`.scroll-page-item[data-page-idx="${idx}"]`);
+    if (target) target.scrollIntoView({ behavior: "auto", block: "start" });
+  }
+
   function showPage(idx, turnSign = 0) {
     if (!currentBook) return;
     const prevSrcLeft = turnSign ? getTurningPageSrc(false) : "";
     const prevSrcRight = turnSign ? getTurningPageSrc(true) : "";
     currentPageIdx = Math.max(0, Math.min(idx, currentBook.pageCount - 1));
+    applyReaderLayout();
+
+    if (scrollMode) {
+      if (el.scrollContainer.children.length !== currentBook.pageCount) {
+        renderScrollPages();
+      }
+      el.pageSlider.value = String(currentPageIdx + 1);
+      el.readerMeta.textContent = `Page ${currentPageIdx + 1} of ${currentBook.pageCount}`;
+      updateBookmarkButton();
+      progress[currentBook.id] = { pageIdx: currentPageIdx, updatedAt: Date.now() };
+      saveJson(PROGRESS_KEY, progress);
+      scrollToPage(currentPageIdx);
+      return;
+    }
+
     const filename = currentBook.pages[currentPageIdx];
     const hasSecond = spread2p && currentPageIdx + 1 < currentBook.pageCount;
     const token = ++pageLoadToken;
@@ -421,6 +518,10 @@
 
   function updateSpreadButton() {
     el.spreadToggleBtn.textContent = spread2p ? "2P" : "1P";
+  }
+
+  function updateLayoutButton() {
+    el.layoutToggleBtn.textContent = scrollMode ? "Scroll" : "Page";
   }
 
   function updateSoundButton() {
@@ -528,6 +629,17 @@
     el.thumbsGridBtn.addEventListener("click", openThumbsModal);
     el.closeThumbsBtn.addEventListener("click", closeThumbsModal);
 
+    el.layoutToggleBtn.addEventListener("click", () => {
+      scrollMode = !scrollMode;
+      localStorage.setItem(LAYOUT_KEY, scrollMode ? "scroll" : "page");
+      updateLayoutButton();
+      if (currentBook) showPage(currentPageIdx);
+    });
+
+    el.scrollContainer.addEventListener("click", () => {
+      el.readerView.classList.toggle("hud-hidden");
+    });
+
     el.spreadToggleBtn.addEventListener("click", () => {
       spread2p = !spread2p;
       localStorage.setItem(SPREAD_KEY, spread2p ? "2p" : "1p");
@@ -628,7 +740,7 @@
     }
 
     el.readerStage.addEventListener("pointerdown", (e) => {
-      if (!currentBook || el.bookSpread.classList.contains("zoomed")) return;
+      if (!currentBook || scrollMode || el.bookSpread.classList.contains("zoomed")) return;
       if (e.button !== 0 && e.pointerType === "mouse") return;
       if (e.target.closest(".reader-bar") || e.target.closest(".thumbs-modal")) return;
       dragState = {
