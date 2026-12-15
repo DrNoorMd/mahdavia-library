@@ -5,6 +5,7 @@
   const VIEW_KEY = "mahdavia_lib_view_v1";
   const LAYOUT_KEY = "mahdavia_lib_layout_v1";
   const SPREAD_KEY = "mahdavia_lib_spread_v1";
+  const INK_KEY = "mahdavia_lib_ink_v1";
   const SOUND_KEY = "mahdavia_lib_sound_v1";
   const MODES = ["day", "sepia", "night"];
 
@@ -14,6 +15,7 @@
   let thumbView = localStorage.getItem(VIEW_KEY) === "thumbs";
   let scrollMode = localStorage.getItem(LAYOUT_KEY) === "scroll";
   let spread2p = localStorage.getItem(SPREAD_KEY) === "2p";
+  let inkBoost = localStorage.getItem(INK_KEY) === "on";
   let scrollObserver = null;
   let soundEnabled = localStorage.getItem(SOUND_KEY) !== "off";
   let audioCtx = null;
@@ -50,6 +52,7 @@
     spreadToggleBtn: document.getElementById("spreadToggleBtn"),
     dirToggleBtn: document.getElementById("dirToggleBtn"),
     modeToggleBtn: document.getElementById("modeToggleBtn"),
+    inkToggleBtn: document.getElementById("inkToggleBtn"),
     soundToggleBtn: document.getElementById("soundToggleBtn"),
     bookmarkPageBtn: document.getElementById("bookmarkPageBtn"),
     thumbsModal: document.getElementById("thumbsModal"),
@@ -100,6 +103,7 @@
 
   async function init() {
     applyReadingMode(currentMode);
+    applyInkBoost(inkBoost);
     applyViewMode(thumbView);
     updateLayoutButton();
     updateSpreadButton();
@@ -524,6 +528,13 @@
     el.layoutToggleBtn.textContent = scrollMode ? "Scroll" : "Page";
   }
 
+  function applyInkBoost(enabled) {
+    inkBoost = Boolean(enabled);
+    localStorage.setItem(INK_KEY, inkBoost ? "on" : "off");
+    el.readerStage.classList.toggle("ink-boost", inkBoost);
+    el.inkToggleBtn.setAttribute("aria-pressed", String(inkBoost));
+  }
+
   function updateSoundButton() {
     el.soundToggleBtn.textContent = soundEnabled ? "🔊" : "🔇";
   }
@@ -655,6 +666,10 @@
     el.modeToggleBtn.addEventListener("click", () => {
       const next = MODES[(MODES.indexOf(currentMode) + 1) % MODES.length];
       applyReadingMode(next);
+    });
+
+    el.inkToggleBtn.addEventListener("click", () => {
+      applyInkBoost(!inkBoost);
     });
 
     el.soundToggleBtn.addEventListener("click", () => {

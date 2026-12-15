@@ -373,6 +373,11 @@ html, body {
   cursor: pointer;
 }
 
+.reader-btn[aria-pressed="true"] {
+  background: #3da374;
+  border-color: #3da374;
+}
+
 .reader-stage {
   position: relative;
   flex: 1;
@@ -828,6 +833,18 @@ html, body {
 
 .reader-stage.mode-night .page-image {
   filter: invert(0.92) hue-rotate(180deg) contrast(0.95);
+}
+
+.reader-stage.ink-boost.mode-day .page-image {
+  filter: contrast(1.22) brightness(1.04) grayscale(0.2);
+}
+
+.reader-stage.ink-boost.mode-sepia .page-image {
+  filter: sepia(0.35) contrast(1.2) brightness(0.98);
+}
+
+.reader-stage.ink-boost.mode-night .page-image {
+  filter: invert(0.92) hue-rotate(180deg) contrast(1.16);
 }
 
 .loading-pill {

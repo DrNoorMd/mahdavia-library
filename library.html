@@ -385,6 +385,11 @@ html, body {
   cursor: pointer;
 }
 
+.reader-btn[aria-pressed="true"] {
+  background: #3da374;
+  border-color: #3da374;
+}
+
 .reader-stage {
   position: relative;
   flex: 1;
@@ -842,6 +847,18 @@ html, body {
   filter: invert(0.92) hue-rotate(180deg) contrast(0.95);
 }
 
+.reader-stage.ink-boost.mode-day .page-image {
+  filter: contrast(1.22) brightness(1.04) grayscale(0.2);
+}
+
+.reader-stage.ink-boost.mode-sepia .page-image {
+  filter: sepia(0.35) contrast(1.2) brightness(0.98);
+}
+
+.reader-stage.ink-boost.mode-night .page-image {
+  filter: invert(0.92) hue-rotate(180deg) contrast(1.16);
+}
+
 .loading-pill {
   position: absolute;
   bottom: 72px;
@@ -999,6 +1016,7 @@ html, body {
         <button id="spreadToggleBtn" class="reader-btn" type="button" title="Toggle 1-page / 2-page book spread">1P</button>
         <button id="dirToggleBtn" class="reader-btn" type="button" title="Toggle reading direction">RTL</button>
         <button id="modeToggleBtn" class="reader-btn" type="button" title="Reading theme">Day</button>
+        <button id="inkToggleBtn" class="reader-btn" type="button" aria-pressed="false" title="Toggle Ink Boost for sharper text">Ink</button>
         <button id="soundToggleBtn" class="reader-btn" type="button" title="Toggle page turn sound">🔊</button>
         <button id="bookmarkPageBtn" class="reader-btn" type="button" aria-label="Bookmark page">☆</button>
       </div>
@@ -1074,6 +1092,7 @@ html, body {
   const VIEW_KEY = "mahdavia_lib_view_v1";
   const LAYOUT_KEY = "mahdavia_lib_layout_v1";
   const SPREAD_KEY = "mahdavia_lib_spread_v1";
+  const INK_KEY = "mahdavia_lib_ink_v1";
   const SOUND_KEY = "mahdavia_lib_sound_v1";
   const MODES = ["day", "sepia", "night"];
 
@@ -1083,6 +1102,7 @@ html, body {
   let thumbView = localStorage.getItem(VIEW_KEY) === "thumbs";
   let scrollMode = localStorage.getItem(LAYOUT_KEY) === "scroll";
   let spread2p = localStorage.getItem(SPREAD_KEY) === "2p";
+  let inkBoost = localStorage.getItem(INK_KEY) === "on";
   let scrollObserver = null;
   let soundEnabled = localStorage.getItem(SOUND_KEY) !== "off";
   let audioCtx = null;
@@ -1119,6 +1139,7 @@ html, body {
     spreadToggleBtn: document.getElementById("spreadToggleBtn"),
     dirToggleBtn: document.getElementById("dirToggleBtn"),
     modeToggleBtn: document.getElementById("modeToggleBtn"),
+    inkToggleBtn: document.getElementById("inkToggleBtn"),
     soundToggleBtn: document.getElementById("soundToggleBtn"),
     bookmarkPageBtn: document.getElementById("bookmarkPageBtn"),
     thumbsModal: document.getElementById("thumbsModal"),
@@ -1169,6 +1190,7 @@ html, body {
 
   async function init() {
     applyReadingMode(currentMode);
+    applyInkBoost(inkBoost);
     applyViewMode(thumbView);
     updateLayoutButton();
     updateSpreadButton();
@@ -1598,6 +1620,13 @@ html, body {
     el.layoutToggleBtn.textContent = scrollMode ? "Scroll" : "Page";
   }
 
+  function applyInkBoost(enabled) {
+    inkBoost = Boolean(enabled);
+    localStorage.setItem(INK_KEY, inkBoost ? "on" : "off");
+    el.readerStage.classList.toggle("ink-boost", inkBoost);
+    el.inkToggleBtn.setAttribute("aria-pressed", String(inkBoost));
+  }
+
   function updateSoundButton() {
     el.soundToggleBtn.textContent = soundEnabled ? "🔊" : "🔇";
   }
@@ -1729,6 +1758,10 @@ html, body {
     el.modeToggleBtn.addEventListener("click", () => {
       const next = MODES[(MODES.indexOf(currentMode) + 1) % MODES.length];
       applyReadingMode(next);
+    });
+
+    el.inkToggleBtn.addEventListener("click", () => {
+      applyInkBoost(!inkBoost);
     });
 
     el.soundToggleBtn.addEventListener("click", () => {
