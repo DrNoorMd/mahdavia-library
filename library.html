@@ -574,8 +574,44 @@ html, body {
   align-items: center;
   justify-content: center;
   transform-style: preserve-3d;
-  backface-visibility: hidden;
   will-change: transform, filter;
+}
+
+.flip-front,
+.flip-back {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backface-visibility: hidden;
+}
+
+.flip-back {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 100%;
+  height: 100%;
+  transform: rotateY(180deg);
+  background: linear-gradient(
+    90deg,
+    rgba(218, 210, 192, 0.96) 0%,
+    rgba(246, 241, 229, 0.98) 18%,
+    rgba(237, 230, 214, 0.96) 82%,
+    rgba(195, 185, 165, 0.96) 100%
+  );
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35);
+  border-radius: 2px;
+}
+
+.reader-stage.mode-night .flip-back {
+  background: linear-gradient(
+    90deg,
+    rgba(22, 28, 25, 0.96) 0%,
+    rgba(38, 46, 42, 0.98) 20%,
+    rgba(30, 38, 34, 0.96) 80%,
+    rgba(16, 20, 18, 0.96) 100%
+  );
 }
 
 .flip-leaf .page-image {
@@ -587,32 +623,96 @@ html, body {
   inset: 0;
   pointer-events: none;
   opacity: 0;
+  z-index: 6;
+}
+
+.flip-fold-corner {
+  position: absolute;
+  bottom: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 7;
+  opacity: 0;
+  transition: none;
+}
+
+.flip-overlay.fold-right .flip-fold-corner {
+  right: 0;
+  background: linear-gradient(
+    315deg,
+    rgba(0, 0, 0, 0.28) 0%,
+    rgba(0, 0, 0, 0.14) 48%,
+    #dfd6c1 50%,
+    #f9f5eb 76%,
+    #e8dfc9 100%
+  );
+  box-shadow: -4px -4px 12px rgba(0, 0, 0, 0.25);
+  border-top-left-radius: 6px;
+}
+
+.flip-overlay.fold-left .flip-fold-corner {
+  left: 0;
+  background: linear-gradient(
+    45deg,
+    rgba(0, 0, 0, 0.28) 0%,
+    rgba(0, 0, 0, 0.14) 48%,
+    #dfd6c1 50%,
+    #f9f5eb 76%,
+    #e8dfc9 100%
+  );
+  box-shadow: 4px -4px 12px rgba(0, 0, 0, 0.25);
+  border-top-right-radius: 6px;
 }
 
 .flip-cast-shadow {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(circle at center, rgba(0, 0, 0, 0.32), transparent 70%);
+  background: radial-gradient(circle at center, rgba(0, 0, 0, 0.35), transparent 70%);
   opacity: 0;
+}
+
+@keyframes foldCornerAnim {
+  0% {
+    width: 0;
+    height: 0;
+    opacity: 0;
+  }
+  26% {
+    width: 110px;
+    height: 110px;
+    opacity: 1;
+  }
+  55% {
+    width: 165px;
+    height: 165px;
+    opacity: 0.95;
+  }
+  100% {
+    width: 210px;
+    height: 210px;
+    opacity: 0;
+  }
 }
 
 @keyframes leafTurnLeft {
   0% {
     transform-origin: left center;
     transform: rotateY(0deg) skewY(0deg);
-    filter: brightness(1);
   }
-  40% {
+  22% {
     transform-origin: left center;
-    transform: rotateY(-78deg) skewY(-2.5deg) scale(1.02);
-    filter: brightness(0.92);
+    transform: rotateY(-12deg) skewY(-1.5deg) scale(1.01);
+  }
+  55% {
+    transform-origin: left center;
+    transform: rotateY(-92deg) skewY(-3.5deg) scale(1.03);
   }
   100% {
     transform-origin: left center;
-    transform: rotateY(-172deg) skewY(0deg) scale(0.96);
-    filter: brightness(0.55);
-    opacity: 0;
+    transform: rotateY(-176deg) skewY(0deg) scale(0.97);
+    opacity: 0.1;
   }
 }
 
@@ -620,49 +720,55 @@ html, body {
   0% {
     transform-origin: right center;
     transform: rotateY(0deg) skewY(0deg);
-    filter: brightness(1);
   }
-  40% {
+  22% {
     transform-origin: right center;
-    transform: rotateY(78deg) skewY(2.5deg) scale(1.02);
-    filter: brightness(0.92);
+    transform: rotateY(12deg) skewY(1.5deg) scale(1.01);
+  }
+  55% {
+    transform-origin: right center;
+    transform: rotateY(92deg) skewY(3.5deg) scale(1.03);
   }
   100% {
     transform-origin: right center;
-    transform: rotateY(172deg) skewY(0deg) scale(0.96);
-    filter: brightness(0.55);
-    opacity: 0;
+    transform: rotateY(176deg) skewY(0deg) scale(0.97);
+    opacity: 0.1;
   }
 }
 
 @keyframes sheenSweep {
-  0% { opacity: 0; background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.45) 50%, rgba(0,0,0,0.22) 100%); }
-  45% { opacity: 0.9; }
+  0% { opacity: 0; background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.5) 50%, rgba(0,0,0,0.28) 100%); }
+  45% { opacity: 0.95; }
   100% { opacity: 0; }
 }
 
 @keyframes shadowPulse {
   0% { opacity: 0; }
-  40% { opacity: 0.65; }
+  45% { opacity: 0.72; }
   100% { opacity: 0; }
 }
 
 .flip-overlay.turn-left .flip-leaf {
-  animation: leafTurnLeft 0.52s cubic-bezier(0.25, 0.85, 0.35, 1) forwards;
+  animation: leafTurnLeft 0.62s cubic-bezier(0.24, 0.85, 0.34, 1) forwards;
 }
 
 .flip-overlay.turn-right .flip-leaf {
-  animation: leafTurnRight 0.52s cubic-bezier(0.25, 0.85, 0.35, 1) forwards;
+  animation: leafTurnRight 0.62s cubic-bezier(0.24, 0.85, 0.34, 1) forwards;
+}
+
+.flip-overlay.turn-left .flip-fold-corner,
+.flip-overlay.turn-right .flip-fold-corner {
+  animation: foldCornerAnim 0.62s ease-out forwards;
 }
 
 .flip-overlay.turn-left .flip-sheen,
 .flip-overlay.turn-right .flip-sheen {
-  animation: sheenSweep 0.52s ease-out forwards;
+  animation: sheenSweep 0.62s ease-out forwards;
 }
 
 .flip-overlay.turn-left .flip-cast-shadow,
 .flip-overlay.turn-right .flip-cast-shadow {
-  animation: shadowPulse 0.52s ease-out forwards;
+  animation: shadowPulse 0.62s ease-out forwards;
 }
 
 .flip-overlay.manual-curl .flip-leaf {
@@ -870,13 +976,17 @@ html, body {
         </div>
         <div id="flipOverlay" class="flip-overlay hidden" aria-hidden="true">
           <div class="flip-leaf">
-            <div class="page-frame">
-              <img id="flipImage" class="page-image" alt="" draggable="false" />
-              <div class="page-margin-header" aria-hidden="true">www.IshqNama.com</div>
-              <div class="page-margin-footer" aria-hidden="true">www.IshqNama.com</div>
-              <div class="page-watermark" aria-hidden="true"></div>
-              <div class="flip-sheen"></div>
+            <div class="flip-front">
+              <div class="page-frame">
+                <img id="flipImage" class="page-image" alt="" draggable="false" />
+                <div class="page-margin-header" aria-hidden="true">www.IshqNama.com</div>
+                <div class="page-margin-footer" aria-hidden="true">www.IshqNama.com</div>
+                <div class="page-watermark" aria-hidden="true"></div>
+                <div class="flip-sheen"></div>
+                <div class="flip-fold-corner"></div>
+              </div>
             </div>
+            <div class="flip-back"></div>
           </div>
           <div class="flip-cast-shadow"></div>
         </div>
@@ -1201,7 +1311,19 @@ html, body {
 
   function triggerFlipAnimation(turnSign, prevSrc) {
     if (flipTimer) clearTimeout(flipTimer);
-    el.flipOverlay.classList.remove("turn-left", "turn-right");
+    el.flipOverlay.classList.remove("turn-left", "turn-right", "fold-left", "fold-right", "manual-curl", "manual-release");
+    const flipLeaf = el.flipOverlay.querySelector(".flip-leaf");
+    const flipFold = el.flipOverlay.querySelector(".flip-fold-corner");
+    if (flipLeaf) {
+      flipLeaf.style.transform = "";
+      flipLeaf.style.transformOrigin = "";
+      flipLeaf.style.opacity = "";
+    }
+    if (flipFold) {
+      flipFold.style.width = "";
+      flipFold.style.height = "";
+      flipFold.style.opacity = "";
+    }
     if (!turnSign || !prevSrc) {
       el.flipOverlay.classList.add("hidden");
       return;
@@ -1213,12 +1335,13 @@ html, body {
 
     const turnLeft = currentDir === "rtl" ? turnSign < 0 : turnSign > 0;
     el.flipOverlay.classList.add(turnLeft ? "turn-left" : "turn-right");
+    el.flipOverlay.classList.add(turnLeft ? "fold-right" : "fold-left");
     playPageTurnSound();
 
     flipTimer = setTimeout(() => {
       el.flipOverlay.classList.add("hidden");
-      el.flipOverlay.classList.remove("turn-left", "turn-right");
-    }, 530);
+      el.flipOverlay.classList.remove("turn-left", "turn-right", "fold-left", "fold-right");
+    }, 630);
   }
 
   function showPage(idx, turnSign = 0) {
@@ -1461,18 +1584,22 @@ html, body {
     // Interactive manual drag-to-curl (mouse + touch)
     const flipLeaf = el.flipOverlay.querySelector(".flip-leaf");
     const flipSheen = el.flipOverlay.querySelector(".flip-sheen");
+    const flipFold = el.flipOverlay.querySelector(".flip-fold-corner");
     const flipShadow = el.flipOverlay.querySelector(".flip-cast-shadow");
     let dragState = null;
 
     function resetManualFlip() {
       el.flipOverlay.classList.add("hidden");
-      el.flipOverlay.classList.remove("manual-curl", "manual-release");
+      el.flipOverlay.classList.remove("manual-curl", "manual-release", "fold-left", "fold-right");
       flipLeaf.style.transform = "";
       flipLeaf.style.transformOrigin = "";
       flipLeaf.style.filter = "";
       flipLeaf.style.opacity = "";
       flipSheen.style.opacity = "";
       flipSheen.style.background = "";
+      flipFold.style.width = "";
+      flipFold.style.height = "";
+      flipFold.style.opacity = "";
       flipShadow.style.opacity = "";
     }
 
@@ -1528,17 +1655,26 @@ html, body {
       const stageW = Math.max(240, el.readerStage.clientWidth);
       const progressRatio = Math.max(0, Math.min(1, Math.abs(dx) / (stageW * 0.65)));
       const turnLeft = dx < 0;
-      const angle = (turnLeft ? -1 : 1) * progressRatio * 165;
-      const skew = (turnLeft ? -1 : 1) * Math.sin(progressRatio * Math.PI) * 3;
+      el.flipOverlay.classList.toggle("fold-right", turnLeft);
+      el.flipOverlay.classList.toggle("fold-left", !turnLeft);
+
+      // Fold the outer corner first (0..30%), then sweep the full page (30..100%)
+      const foldSize = Math.min(180, Math.round(progressRatio * 460));
+      flipFold.style.width = `${foldSize}px`;
+      flipFold.style.height = `${foldSize}px`;
+      flipFold.style.opacity = progressRatio < 0.7 ? "1" : String(Math.max(0, (1 - progressRatio) / 0.3).toFixed(2));
+
+      const curlRatio = Math.max(0, (progressRatio - 0.12) / 0.88);
+      const angle = (turnLeft ? -1 : 1) * curlRatio * 172;
+      const skew = (turnLeft ? -1 : 1) * Math.sin(curlRatio * Math.PI) * 3.5;
 
       flipLeaf.style.transformOrigin = turnLeft ? "left center" : "right center";
-      flipLeaf.style.transform = `rotateY(${angle.toFixed(1)}deg) skewY(${skew.toFixed(2)}deg) scale(${(1 + 0.02 * Math.sin(progressRatio * Math.PI)).toFixed(3)})`;
-      flipLeaf.style.filter = `brightness(${(1 - 0.38 * progressRatio).toFixed(2)})`;
-      flipLeaf.style.opacity = progressRatio > 0.85 ? String((1 - (progressRatio - 0.85) / 0.15).toFixed(2)) : "1";
+      flipLeaf.style.transform = `rotateY(${angle.toFixed(1)}deg) skewY(${skew.toFixed(2)}deg) scale(${(1 + 0.025 * Math.sin(progressRatio * Math.PI)).toFixed(3)})`;
+      flipLeaf.style.opacity = progressRatio > 0.9 ? String((1 - (progressRatio - 0.9) / 0.1).toFixed(2)) : "1";
 
-      flipSheen.style.opacity = String(Math.sin(progressRatio * Math.PI) * 0.9);
-      flipSheen.style.background = `linear-gradient(${turnLeft ? "90deg" : "270deg"}, transparent 0%, rgba(255,255,255,0.45) 50%, rgba(0,0,0,0.22) 100%)`;
-      flipShadow.style.opacity = String(Math.sin(progressRatio * Math.PI) * 0.65);
+      flipSheen.style.opacity = String(Math.sin(progressRatio * Math.PI) * 0.92);
+      flipSheen.style.background = `linear-gradient(${turnLeft ? "90deg" : "270deg"}, transparent 0%, rgba(255,255,255,0.5) 50%, rgba(0,0,0,0.26) 100%)`;
+      flipShadow.style.opacity = String(Math.sin(progressRatio * Math.PI) * 0.7);
     });
 
     function endManualDrag(e) {

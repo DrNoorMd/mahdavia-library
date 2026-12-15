@@ -289,7 +289,19 @@
 
   function triggerFlipAnimation(turnSign, prevSrc) {
     if (flipTimer) clearTimeout(flipTimer);
-    el.flipOverlay.classList.remove("turn-left", "turn-right");
+    el.flipOverlay.classList.remove("turn-left", "turn-right", "fold-left", "fold-right", "manual-curl", "manual-release");
+    const flipLeaf = el.flipOverlay.querySelector(".flip-leaf");
+    const flipFold = el.flipOverlay.querySelector(".flip-fold-corner");
+    if (flipLeaf) {
+      flipLeaf.style.transform = "";
+      flipLeaf.style.transformOrigin = "";
+      flipLeaf.style.opacity = "";
+    }
+    if (flipFold) {
+      flipFold.style.width = "";
+      flipFold.style.height = "";
+      flipFold.style.opacity = "";
+    }
     if (!turnSign || !prevSrc) {
       el.flipOverlay.classList.add("hidden");
       return;
@@ -301,12 +313,13 @@
 
     const turnLeft = currentDir === "rtl" ? turnSign < 0 : turnSign > 0;
     el.flipOverlay.classList.add(turnLeft ? "turn-left" : "turn-right");
+    el.flipOverlay.classList.add(turnLeft ? "fold-right" : "fold-left");
     playPageTurnSound();
 
     flipTimer = setTimeout(() => {
       el.flipOverlay.classList.add("hidden");
-      el.flipOverlay.classList.remove("turn-left", "turn-right");
-    }, 530);
+      el.flipOverlay.classList.remove("turn-left", "turn-right", "fold-left", "fold-right");
+    }, 630);
   }
 
   function showPage(idx, turnSign = 0) {
@@ -549,18 +562,22 @@
     // Interactive manual drag-to-curl (mouse + touch)
     const flipLeaf = el.flipOverlay.querySelector(".flip-leaf");
     const flipSheen = el.flipOverlay.querySelector(".flip-sheen");
+    const flipFold = el.flipOverlay.querySelector(".flip-fold-corner");
     const flipShadow = el.flipOverlay.querySelector(".flip-cast-shadow");
     let dragState = null;
 
     function resetManualFlip() {
       el.flipOverlay.classList.add("hidden");
-      el.flipOverlay.classList.remove("manual-curl", "manual-release");
+      el.flipOverlay.classList.remove("manual-curl", "manual-release", "fold-left", "fold-right");
       flipLeaf.style.transform = "";
       flipLeaf.style.transformOrigin = "";
       flipLeaf.style.filter = "";
       flipLeaf.style.opacity = "";
       flipSheen.style.opacity = "";
       flipSheen.style.background = "";
+      flipFold.style.width = "";
+      flipFold.style.height = "";
+      flipFold.style.opacity = "";
       flipShadow.style.opacity = "";
     }
 
@@ -616,17 +633,26 @@
       const stageW = Math.max(240, el.readerStage.clientWidth);
       const progressRatio = Math.max(0, Math.min(1, Math.abs(dx) / (stageW * 0.65)));
       const turnLeft = dx < 0;
-      const angle = (turnLeft ? -1 : 1) * progressRatio * 165;
-      const skew = (turnLeft ? -1 : 1) * Math.sin(progressRatio * Math.PI) * 3;
+      el.flipOverlay.classList.toggle("fold-right", turnLeft);
+      el.flipOverlay.classList.toggle("fold-left", !turnLeft);
+
+      // Fold the outer corner first (0..30%), then sweep the full page (30..100%)
+      const foldSize = Math.min(180, Math.round(progressRatio * 460));
+      flipFold.style.width = `${foldSize}px`;
+      flipFold.style.height = `${foldSize}px`;
+      flipFold.style.opacity = progressRatio < 0.7 ? "1" : String(Math.max(0, (1 - progressRatio) / 0.3).toFixed(2));
+
+      const curlRatio = Math.max(0, (progressRatio - 0.12) / 0.88);
+      const angle = (turnLeft ? -1 : 1) * curlRatio * 172;
+      const skew = (turnLeft ? -1 : 1) * Math.sin(curlRatio * Math.PI) * 3.5;
 
       flipLeaf.style.transformOrigin = turnLeft ? "left center" : "right center";
-      flipLeaf.style.transform = `rotateY(${angle.toFixed(1)}deg) skewY(${skew.toFixed(2)}deg) scale(${(1 + 0.02 * Math.sin(progressRatio * Math.PI)).toFixed(3)})`;
-      flipLeaf.style.filter = `brightness(${(1 - 0.38 * progressRatio).toFixed(2)})`;
-      flipLeaf.style.opacity = progressRatio > 0.85 ? String((1 - (progressRatio - 0.85) / 0.15).toFixed(2)) : "1";
+      flipLeaf.style.transform = `rotateY(${angle.toFixed(1)}deg) skewY(${skew.toFixed(2)}deg) scale(${(1 + 0.025 * Math.sin(progressRatio * Math.PI)).toFixed(3)})`;
+      flipLeaf.style.opacity = progressRatio > 0.9 ? String((1 - (progressRatio - 0.9) / 0.1).toFixed(2)) : "1";
 
-      flipSheen.style.opacity = String(Math.sin(progressRatio * Math.PI) * 0.9);
-      flipSheen.style.background = `linear-gradient(${turnLeft ? "90deg" : "270deg"}, transparent 0%, rgba(255,255,255,0.45) 50%, rgba(0,0,0,0.22) 100%)`;
-      flipShadow.style.opacity = String(Math.sin(progressRatio * Math.PI) * 0.65);
+      flipSheen.style.opacity = String(Math.sin(progressRatio * Math.PI) * 0.92);
+      flipSheen.style.background = `linear-gradient(${turnLeft ? "90deg" : "270deg"}, transparent 0%, rgba(255,255,255,0.5) 50%, rgba(0,0,0,0.26) 100%)`;
+      flipShadow.style.opacity = String(Math.sin(progressRatio * Math.PI) * 0.7);
     });
 
     function endManualDrag(e) {
