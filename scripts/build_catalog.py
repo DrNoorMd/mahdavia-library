@@ -7,10 +7,13 @@ import argparse
 import json
 import re
 import shutil
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
 DEFAULT_SOURCE = Path(r"H:\My Drive\Mahdavia-Text-Repository\PDFS+PNGS\_library_app")
+ALT_SOURCE = Path(r"H:\My Drive\Mahdavia-Text-Repository\PDFS+PNGS\_library_app_0.0MB")
+SIZE_SUFFIX_RE = re.compile(r"_\d+(?:\.\d+)?(?:MB|GB|KB|B)$", re.IGNORECASE)
 
 RTL_LANGUAGES = {"Urdu", "Farsi", "Arabic", "ArabicUrdu", "FarsiUrdu"}
 KNOWN_LANGUAGES = [
@@ -27,10 +30,26 @@ KNOWN_LANGUAGES = [
 ]
 
 
+def canonical_book_id(folder_name: str) -> str:
+    """Strip any trailing _12.3MB size tag from folder name."""
+    return SIZE_SUFFIX_RE.sub("", folder_name)
+
+
+def find_tier_dir(book_folder: Path, tier: str) -> Path | None:
+    """Find tier directory matching '<tier>' or '<tier>_<size>'."""
+    exact = book_folder / tier
+    if exact.is_dir():
+        return exact
+    for child in book_folder.iterdir():
+        if child.is_dir() and child.name.startswith(f"{tier}_"):
+            return child
+    return None
+
+
 def parse_book_meta(folder_name: str) -> tuple[str, str, str]:
     """Return (clean_title, language, reading_dir) from a _library_app folder name."""
     language = "Other"
-    stem = folder_name
+    stem = canonical_book_id(folder_name)
     for lang in KNOWN_LANGUAGES:
         if stem.endswith(f"_{lang}"):
             language = lang
@@ -62,7 +81,15 @@ def copy_tier(src_dir: Path, dst_dir: Path) -> list[str]:
     for src in files:
         dst = dst_dir / src.name
         if not dst.exists() or dst.stat().st_size != src.stat().st_size:
-            shutil.copy2(src, dst)
+            for attempt in range(3):
+                try:
+                    shutil.copy2(src, dst)
+                    break
+                except OSError as exc:
+                    if attempt == 2:
+                        print(f"[warn] failed {src}: {exc}")
+                    else:
+                        time.sleep(3 * (attempt + 1))
     return [p.name for p in files]
 
 
@@ -76,17 +103,20 @@ def main() -> None:
     parser.add_argument("--cdn-base", default="", help="Optional CDN base URL (empty for same-origin)")
     args = parser.parse_args()
 
-    if not args.source.is_dir():
-        raise SystemExit(f"Source directory not found: {args.source}")
+    source = args.source
+    if not source.is_dir() and source == DEFAULT_SOURCE and ALT_SOURCE.is_dir():
+        source = ALT_SOURCE
+    if not source.is_dir():
+        raise SystemExit(f"Source directory not found: {source}")
 
     if args.books_file:
         names = [line.strip() for line in args.books_file.read_text(encoding="utf-8-sig").splitlines() if line.strip()]
-        folders = [args.source / name for name in names]
+        folders = [source / name for name in names]
     elif args.books:
-        folders = [args.source / name for name in args.books]
+        folders = [source / name for name in args.books]
     else:
         folders = sorted(
-            p for p in args.source.iterdir() if p.is_dir() and not p.name.startswith("_")
+            p for p in source.iterdir() if p.is_dir() and not p.name.startswith("_")
         )
 
     entries = []
@@ -94,10 +124,8 @@ def main() -> None:
         if not folder.is_dir():
             print(f"[skip] missing folder: {folder.name}")
             continue
-        page_dir = folder / "preview"
-        if not page_dir.is_dir():
-            page_dir = folder / "reader"
-        if not page_dir.is_dir():
+        page_dir = find_tier_dir(folder, "preview") or find_tier_dir(folder, "reader")
+        if page_dir is None:
             print(f"[skip] no preview/ or reader/: {folder.name}")
             continue
 
@@ -108,14 +136,17 @@ def main() -> None:
             print(f"[skip] 0 pages: {folder.name}")
             continue
 
+        book_id = canonical_book_id(folder.name)
         if args.copy_to is not None:
             for tier in ("thumb", "preview"):
-                copy_tier(folder / tier, args.copy_to / folder.name / tier)
+                src_tier = find_tier_dir(folder, tier)
+                if src_tier is not None:
+                    copy_tier(src_tier, args.copy_to / book_id / tier)
 
-        title, language, direction = parse_book_meta(folder.name)
+        title, language, direction = parse_book_meta(book_id)
         entries.append(
             {
-                "id": folder.name,
+                "id": book_id,
                 "title": title,
                 "language": language,
                 "dir": direction,
@@ -124,7 +155,7 @@ def main() -> None:
                 "pages": pages,
             }
         )
-        print(f"[ok] {folder.name}: {len(pages)} pages ({language}, {direction})")
+        print(f"[ok] {book_id}: {len(pages)} pages ({language}, {direction})")
 
     payload = {
         "generatedAt": datetime.now(timezone.utc).isoformat(),
